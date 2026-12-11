@@ -1,0 +1,435 @@
+/*
+ * OptiKPI web push: service-worker side.
+ *
+ * Host it on your site, then make your Firebase messaging service worker (by default
+ * /firebase-messaging-sw.js) two lines:
+ *
+ *   importScripts("/optikpi-push-sw.js");
+ *   OptikpiPushSW.init({ firebaseConfig: {...}, trackUrl: "/api/push/track" });
+ *
+ * It draws every OptiKPI push (background and, via the page SDK, foreground), with action
+ * buttons and banner image, opens the push's target on tap, and reports impression and click
+ * to `trackUrl`. Payload fields: ../contract/push-payload.md.
+ */
+(function (root) {
+  "use strict";
+
+  const FIREBASE_VERSION = "12.18.0";
+  const BUTTON_ACTION_PREFIX = "optikpi_push_button_";
+  const BUTTON_TYPES = new Set(["deeplink", "url", "dismiss", "custom"]);
+
+  const config = {
+    trackUrl: null,
+    defaultPath: "/",
+    // `app://<name>` deep links → page path, e.g. { deposit: "/wallet/deposit" }.
+    appLinks: {},
+    // Button `custom` action `type` → page path, e.g. { wallet: "/wallet" }.
+    customActionRoutes: {},
+  };
+  const reportedEvents = new Set();
+
+  // ---------- Payload reading (pure; exported for tests) ----------
+
+  /** The push's buttons, in order; entries without a label or a known action type are left out. */
+  function readPushButtons(data) {
+    let decoded = data?.buttons;
+    if (typeof decoded === "string") {
+      try {
+        decoded = JSON.parse(decoded);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(decoded)) return [];
+
+    return decoded
+      .filter(
+        (item) =>
+          String(item?.label ?? "").trim() &&
+          BUTTON_TYPES.has(String(item?.action?.type ?? ""))
+      )
+      .map((item) => {
+        const customData = {};
+        const entries = Array.isArray(item.action.customData) ? item.action.customData : [];
+        for (const entry of entries) {
+          if (entry?.key) customData[entry.key] = String(entry.value ?? "");
+        }
+        return {
+          label: String(item.label).trim(),
+          type: String(item.action.type),
+          value: item.action.value == null ? "" : String(item.action.value).trim(),
+          customData,
+        };
+      });
+  }
+
+  function deepLinkTarget(link, appLinks) {
+    if (!link) return null;
+    if (link.startsWith("/")) return link;
+    try {
+      const uri = new URL(link);
+      if (uri.protocol === "http:" || uri.protocol === "https:") return link;
+      if (uri.protocol === "app:") return appLinks[uri.hostname.toLowerCase()] ?? null;
+      return uri.pathname || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function customActionTarget(customData, customActionRoutes) {
+    const type = customData.type?.trim() ?? "";
+    if (type === "openHtmlLink") {
+      const link = customData.supplemental?.trim() ?? "";
+      return /^https?:\/\/[^/\s]+/i.test(link) ? link : null;
+    }
+    return customActionRoutes[type] ?? null;
+  }
+
+  /** Where a button leads: a page path, an http(s) URL, or null (only closes). */
+  function pushButtonTarget(button, routes = config) {
+    switch (button.type) {
+      case "deeplink":
+        return deepLinkTarget(button.value, routes.appLinks ?? {});
+      case "url":
+        return /^https?:\/\//i.test(button.value) ? button.value : null;
+      case "custom":
+        return customActionTarget(button.customData, routes.customActionRoutes ?? {});
+      default:
+        return null;
+    }
+  }
+
+  /** Fixes common sender typos such as `https//example.com`. */
+  function normalizeExternalUrl(value) {
+    return String(value).trim().replace(/^(https?)\/\/+/i, "$1://");
+  }
+
+  function extractUrlFromText(text) {
+    if (!text) return null;
+    const match = String(text).match(/https?:\/\/[^\s]+|https?\/\/[^\s]+/i);
+    return match ? normalizeExternalUrl(match[0]) : null;
+  }
+
+  function resolveNotificationUrl(pathOrUrl, origin, defaultPath = config.defaultPath) {
+    const fallback = new URL(defaultPath, origin).href;
+    const raw = pathOrUrl && String(pathOrUrl).trim();
+    if (!raw) return fallback;
+
+    const normalized = normalizeExternalUrl(raw);
+    try {
+      return /^https?:\/\//i.test(normalized)
+        ? new URL(normalized).href
+        : new URL(normalized, origin).href;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function getUrlFromPayload(payload) {
+    const candidates = [
+      payload.data?.url,
+      payload.data?.click_action,
+      payload.fcmOptions?.link,
+      payload.data?.clickLink,
+      extractUrlFromText(payload.notification?.body),
+      extractUrlFromText(payload.data?.body),
+    ];
+    for (const candidate of candidates) {
+      if (candidate && String(candidate).trim()) return String(candidate).trim();
+    }
+    return null;
+  }
+
+  /**
+   * OptiKPI's campaign link (`fcmOptions.link`, or `data.clickLink` on data-only pushes) is a
+   * redirect that records the click itself; tracking it too would count it twice. Any other
+   * target (e.g. `data.url`) records nothing, so the SDK tracks the click.
+   */
+  function shouldTrackPushClick(payload) {
+    const target = getUrlFromPayload(payload);
+    const campaignLinks = [payload.fcmOptions?.link, payload.data?.clickLink]
+      .map((link) => (link ? String(link).trim() : ""))
+      .filter(Boolean);
+    return !campaignLinks.includes(target);
+  }
+
+  function getTrackingIdFromPayload(payload) {
+    const trackingId =
+      payload.data?.analyticsLabel || payload.data?.analytics_label || payload.data?.trackingId;
+    return trackingId && String(trackingId).trim() ? String(trackingId).trim() : null;
+  }
+
+  function isWebImageUrl(value) {
+    if (typeof value !== "string") return false;
+    try {
+      const url = new URL(value.trim());
+      return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  /** The first http(s) image of `data.carousel` (`{"transition":…,"images":[…]}`), if any. */
+  function firstCarouselImage(data) {
+    try {
+      const images = JSON.parse(data?.carousel || "{}").images;
+      if (!Array.isArray(images)) return undefined;
+      return images.find(isWebImageUrl)?.trim();
+    } catch {
+      return undefined;
+    }
+  }
+
+  // ---------- Tracking ----------
+
+  function sendTrackEvent(trackingId, status) {
+    const cacheKey = `${status}:${trackingId}`;
+    if (!trackingId || !config.trackUrl || reportedEvents.has(cacheKey)) {
+      return Promise.resolve();
+    }
+    reportedEvents.add(cacheKey);
+
+    return fetch(config.trackUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trackingId, status, platform: "web" }),
+    })
+      .then((response) => {
+        if (response.ok) return;
+        reportedEvents.delete(cacheKey);
+        console.warn(`[OptikpiPush] ${status} tracking failed:`, response.status);
+      })
+      .catch((error) => {
+        reportedEvents.delete(cacheKey);
+        console.warn(`[OptikpiPush] ${status} tracking error:`, error);
+      });
+  }
+
+  // ---------- Service worker ----------
+
+  function origin() {
+    return root.location.origin;
+  }
+
+  /** Short: the click's permission to open a window must still hold for the fallback. */
+  const PAGE_REPLY_TIMEOUT_MS = 500;
+
+  /** Sends `message` to the tab; true once its page SDK replies that it handled it. */
+  function postAndWaitForReply(client, message) {
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => resolve(false), PAGE_REPLY_TIMEOUT_MS);
+      channel.port1.onmessage = () => {
+        clearTimeout(timer);
+        resolve(true);
+      };
+      client.postMessage(message, [channel.port2]);
+    });
+  }
+
+  async function openNotificationUrl(targetUrl, trackingId) {
+    const absoluteUrl = resolveNotificationUrl(targetUrl, origin());
+    if (new URL(absoluteUrl).origin !== origin()) {
+      return root.clients.openWindow(absoluteUrl);
+    }
+
+    // An open tab of the site navigates itself with its router (the page SDK answers the
+    // message). A tab without the SDK's listener doesn't answer: navigate it from here instead.
+    try {
+      const windowClients = await root.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const client = windowClients.find(
+        (candidate) => candidate.url.startsWith(origin()) && "focus" in candidate
+      );
+      if (client) {
+        await client.focus();
+        const isHandledByPage = await postAndWaitForReply(client, {
+          type: "OPTIKPI_NOTIFICATION_CLICK",
+          url: absoluteUrl,
+          trackingId: trackingId || null,
+        });
+        if (isHandledByPage) return;
+        // navigate() only works for a tab this worker controls; it throws for others.
+        if (await client.navigate(absoluteUrl).catch(() => null)) return;
+      }
+    } catch (error) {
+      console.warn("[OptikpiPush] Failed to focus an open tab:", error);
+    }
+    return root.clients.openWindow(absoluteUrl);
+  }
+
+  function showPush(payload) {
+    const trackingId = getTrackingIdFromPayload(payload);
+    // Browsers show at most Notification.maxActions buttons (often 2; Safari shows none).
+    const buttons = readPushButtons(payload.data).slice(0, root.Notification?.maxActions ?? 2);
+
+    return root.registration
+      .showNotification(payload.notification?.title || payload.data?.title || "", {
+        // Every open tab forwards a foreground push here: one tag keeps it one notification.
+        tag: payload.messageId || trackingId || undefined,
+        body: payload.notification?.body || payload.data?.body || "",
+        // OptiKPI's single push picture is an icon; `bannerImageUrl` is the large banner image.
+        icon:
+          payload.data?.imageUrl ||
+          payload.data?.image ||
+          payload.notification?.image ||
+          payload.notification?.icon ||
+          payload.data?.icon,
+        // Chrome and Edge show it expanded; Safari ignores it. A carousel shows its first slide.
+        image: payload.data?.bannerImageUrl || firstCarouselImage(payload.data) || undefined,
+        actions: buttons.map((button, index) => ({
+          action: `${BUTTON_ACTION_PREFIX}${index}`,
+          title: button.label,
+        })),
+        data: {
+          optikpi: true,
+          url: resolveNotificationUrl(getUrlFromPayload(payload), origin()),
+          trackingId: trackingId || "",
+          trackClick: shouldTrackPushClick(payload),
+          buttons,
+        },
+      })
+      .then(() => sendTrackEvent(trackingId, "impression"));
+  }
+
+  /** Closes the copy Firebase drew itself for this message (its data holds `FCM_MSG`). */
+  function closeFirebaseCopy(messageId) {
+    return root.registration.getNotifications().then((notifications) =>
+      notifications
+        .filter((notification) => notification.data?.FCM_MSG?.fcmMessageId === messageId)
+        .forEach((notification) => notification.close())
+    );
+  }
+
+  /**
+   * Whether Firebase's own copy of a push with a `notification` block shows all of it. It draws
+   * only the notification fields: no buttons, carousel, or the SDK's `data` images.
+   */
+  function isFullyDrawnByFirebase(payload) {
+    const data = payload.data;
+    return (
+      readPushButtons(data).length === 0 &&
+      !firstCarouselImage(data) &&
+      !data?.imageUrl &&
+      !data?.image &&
+      !data?.bannerImageUrl
+    );
+  }
+
+  function onBackgroundMessage(payload) {
+    if (payload.notification && isFullyDrawnByFirebase(payload)) {
+      return sendTrackEvent(getTrackingIdFromPayload(payload), "impression");
+    }
+    if (!payload.notification) return showPush(payload);
+    return closeFirebaseCopy(payload.messageId).then(() => showPush(payload));
+  }
+
+  /** A button tap: `dismiss` only closes; the others count as the push's click. */
+  function handleButton(notificationData, action) {
+    const button = notificationData?.buttons?.[Number(action.slice(BUTTON_ACTION_PREFIX.length))];
+    if (!button || button.type === "dismiss") return Promise.resolve();
+
+    const trackingId = notificationData.trackingId || null;
+    const target = pushButtonTarget(button);
+    // Open first: a click may only open or focus a window right away; tracking can be slow.
+    return Promise.all([
+      target ? openNotificationUrl(target, trackingId) : undefined,
+      sendTrackEvent(trackingId, "click"),
+    ]);
+  }
+
+  /**
+   * What a tap on a notification opens and tracks, or null for one that isn't a push (the host's
+   * own notifications). Ours carry `optikpi`, `url`, `trackingId` and `trackClick`; one Firebase
+   * drew itself keeps the push under `FCM_MSG`.
+   */
+  function tapDetails(notificationData, origin) {
+    const firebasePayload = notificationData?.FCM_MSG;
+    if (!firebasePayload) {
+      if (!notificationData?.optikpi) return null;
+      return {
+        url: notificationData?.url,
+        trackingId: notificationData?.trackingId || null,
+        trackClick: Boolean(notificationData?.trackClick),
+      };
+    }
+    return {
+      url: resolveNotificationUrl(getUrlFromPayload(firebasePayload), origin),
+      trackingId: getTrackingIdFromPayload(firebasePayload),
+      trackClick: shouldTrackPushClick(firebasePayload),
+    };
+  }
+
+  function onNotificationClick(event) {
+    const data = event.notification.data ?? {};
+    const tap = tapDetails(data, origin());
+    // Another notification of this worker (the host's own): leave it to the host's handler.
+    if (!tap) return;
+    // Firebase's own click handler only opens `fcmOptions.link` and tracks nothing. This handler is
+    // added before Firebase's, so it takes over Firebase-drawn notifications too.
+    if (data.FCM_MSG) event.stopImmediatePropagation();
+    event.notification.close();
+
+    if (event.action?.startsWith(BUTTON_ACTION_PREFIX)) {
+      event.waitUntil(handleButton(data, event.action));
+      return;
+    }
+    event.waitUntil(
+      Promise.all([
+        openNotificationUrl(tap.url, tap.trackingId),
+        tap.trackClick ? sendTrackEvent(tap.trackingId, "click") : undefined,
+      ])
+    );
+  }
+
+  /**
+   * Call once, at the top level of your service worker (browsers only register event handlers
+   * added during its first run).
+   */
+  function init(options) {
+    if (!options?.firebaseConfig) throw new Error("OptikpiPushSW.init: firebaseConfig is required");
+    Object.assign(config, {
+      trackUrl: options.trackUrl ?? null,
+      defaultPath: options.defaultPath ?? "/",
+      appLinks: options.appLinks ?? {},
+      customActionRoutes: options.customActionRoutes ?? {},
+    });
+
+    // Before Firebase loads: listeners run in the order they were added (see onNotificationClick).
+    root.addEventListener("notificationclick", onNotificationClick);
+
+    const version = options.firebaseVersion ?? FIREBASE_VERSION;
+    root.importScripts(
+      `https://www.gstatic.com/firebasejs/${version}/firebase-app-compat.js`,
+      `https://www.gstatic.com/firebasejs/${version}/firebase-messaging-compat.js`
+    );
+    root.firebase.initializeApp(options.firebaseConfig);
+    root.firebase.messaging().onBackgroundMessage(onBackgroundMessage);
+
+    root.addEventListener("install", () => root.skipWaiting());
+    root.addEventListener("activate", (event) => event.waitUntil(root.clients.claim()));
+    root.addEventListener("message", (event) => {
+      if (event.data?.type === "SKIP_WAITING") root.skipWaiting();
+      if (event.data?.type === "OPTIKPI_SHOW_PUSH" && event.data.payload) {
+        event.waitUntil(showPush(event.data.payload));
+      }
+    });
+  }
+
+  const api = {
+    init,
+    readPushButtons,
+    pushButtonTarget,
+    resolveNotificationUrl,
+    getUrlFromPayload,
+    shouldTrackPushClick,
+    getTrackingIdFromPayload,
+    firstCarouselImage,
+    tapDetails,
+    isFullyDrawnByFirebase,
+  };
+  root.OptikpiPushSW = api;
+  if (typeof module !== "undefined") module.exports = api;
+})(typeof self !== "undefined" ? self : globalThis);

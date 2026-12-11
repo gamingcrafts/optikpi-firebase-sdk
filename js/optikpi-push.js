@@ -1,0 +1,155 @@
+/*
+ * OptiKPI web push: page side (ES module; needs the `firebase` npm package).
+ *
+ *   import { initOptikpiPush } from "@optikpi/push-web";
+ *   const token = await initOptikpiPush({ firebaseConfig, vapidKey });
+ *   // Send `token` to your server, which adds it to the player's OptiKPI profile.
+ *
+ * Asks for notification permission, registers the service worker (see optikpi-push-sw.js),
+ * returns the player's FCM token, and hands foreground pushes to the service worker so they look
+ * the same as background ones.
+ */
+import { getApps, initializeApp } from "firebase/app";
+import { getMessaging, getToken, isSupported } from "firebase/messaging";
+
+const FIREBASE_APP_NAME = "optikpi-push";
+let setUpPromise = null;
+let isClickListenerAdded = false;
+let navigateOnClick = defaultNavigate;
+
+function defaultNavigate(url) {
+  window.focus();
+  window.location.assign(url);
+}
+
+/**
+ * Call on every page load (also for logged-out players and before initOptikpiPush). It shows
+ * pushes that arrive while the page is open, and lets a tap on a push navigate an open tab.
+ * @param {(url: string, trackingId: string | null) => void} [navigate] e.g. your router's push.
+ */
+export function listenForNotificationClicks(navigate) {
+  if (navigate) navigateOnClick = navigate;
+  if (isClickListenerAdded || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    return;
+  }
+  isClickListenerAdded = true;
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    // While a page is visible, Firebase's worker hands it the push instead of drawing it. Send it
+    // back to that worker to draw: only its notifications can have buttons, and its click handler
+    // covers them. Done here, not with Firebase's onMessage, so it works before initOptikpiPush.
+    if (event.data?.isFirebaseMessaging && event.data.messageType === "push-received") {
+      const payload = { ...event.data, messageId: event.data.fcmMessageId };
+      event.source?.postMessage({ type: "OPTIKPI_SHOW_PUSH", payload });
+      return;
+    }
+    if (event.data?.type === "OPTIKPI_NOTIFICATION_CLICK" && event.data.url) {
+      navigateOnClick(event.data.url, event.data.trackingId ?? null);
+      // Tells the service worker this tab handled it; otherwise it navigates the tab itself.
+      event.ports[0]?.postMessage("handled");
+    }
+  });
+}
+
+/** Registers the worker and, when an update is waiting, activates it (the page then reloads). */
+async function registerServiceWorker(path) {
+  const registration = await navigator.serviceWorker.register(path);
+
+  if (registration.waiting && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener("controllerchange", () => window.location.reload(), {
+      once: true,
+    });
+    registration.waiting.postMessage({ type: "SKIP_WAITING" });
+  }
+
+  // Wait for this registration, not navigator.serviceWorker.ready: `ready` only resolves for a
+  // worker whose scope covers the current page, so a worker at a nested path would never count.
+  const installingWorker = registration.installing || registration.waiting;
+  if (installingWorker && installingWorker.state !== "activated") {
+    await new Promise((resolve, reject) => {
+      installingWorker.addEventListener("statechange", function onStateChange() {
+        if (installingWorker.state === "activated") resolve();
+        else if (installingWorker.state === "redundant") reject(new Error("Service worker failed to install."));
+        else return;
+        installingWorker.removeEventListener("statechange", onStateChange);
+      });
+    });
+  }
+  return registration;
+}
+
+function urlBase64ToBytes(value) {
+  const base64 = (value + "=".repeat((4 - (value.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+}
+
+/**
+ * Firebase's getToken reuses the browser's push subscription as it is. One made with another key
+ * (e.g. by the earlier VAPID SDK at the same scope) can't receive Firebase's pushes, so it's
+ * removed and getToken makes a new one.
+ */
+async function dropSubscriptionWithOtherKey(registration, vapidKey) {
+  const subscription = await registration.pushManager.getSubscription();
+  const currentKey = subscription?.options?.applicationServerKey;
+  if (!currentKey) return;
+  const current = new Uint8Array(currentKey);
+  const wanted = urlBase64ToBytes(vapidKey);
+  const isSameKey =
+    current.length === wanted.length && current.every((byte, index) => byte === wanted[index]);
+  if (!isSameKey) await subscription.unsubscribe();
+}
+
+/** One-time setup: Firebase app, service worker, foreground handling. */
+async function setUp({ firebaseConfig, serviceWorkerPath }) {
+  if (!(await isSupported())) {
+    throw new Error("This browser does not support web push.");
+  }
+
+  // Its own app: a page's own Firebase app may belong to another project, whose token OptiKPI
+  // couldn't send to.
+  const app =
+    getApps().find((existing) => existing.name === FIREBASE_APP_NAME) ??
+    initializeApp(firebaseConfig, FIREBASE_APP_NAME);
+  const messaging = getMessaging(app);
+  const registration = await registerServiceWorker(serviceWorkerPath);
+  return { messaging, registration };
+}
+
+/**
+ * Call after login, or from a tap on an "enable notifications" button (Safari and iOS only
+ * show the permission prompt during a tap). Resolves with the player's current FCM token; rejects when push is
+ * unsupported or the player declines. Setup runs once; every call asks Firebase for the token
+ * again, so a token the browser rotated (e.g. permission revoked and granted again) is replaced.
+ * @param {{ firebaseConfig: object, vapidKey: string, serviceWorkerPath?: string }} options
+ * @returns {Promise<string>}
+ */
+export async function initOptikpiPush({
+  firebaseConfig,
+  vapidKey,
+  serviceWorkerPath = "/firebase-messaging-sw.js",
+}) {
+  if (typeof Notification === "undefined" || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+    throw new Error("This browser does not support web push.");
+  }
+  // Ask before any await: Safari and iOS only show the prompt during the player's tap, and setup
+  // (downloads, worker install) can outlast it.
+  const permission = Notification.requestPermission();
+  listenForNotificationClicks();
+  if (!setUpPromise) {
+    setUpPromise = setUp({ firebaseConfig, serviceWorkerPath }).catch((error) => {
+      setUpPromise = null;
+      throw error;
+    });
+    // A denied prompt returns before awaiting setup: keep its failure from going unhandled.
+    setUpPromise.catch(() => {});
+  }
+  if ((await permission) !== "granted") {
+    throw new Error("Notification permission was not granted.");
+  }
+  const { messaging, registration } = await setUpPromise;
+  await dropSubscriptionWithOtherKey(registration, vapidKey);
+  const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration });
+  if (!token) {
+    throw new Error("No FCM token returned. Check the Firebase config and VAPID key.");
+  }
+  return token;
+}
