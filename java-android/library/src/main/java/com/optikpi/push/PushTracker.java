@@ -53,14 +53,21 @@ final class PushTracker {
     OptikpiPush.Config config = OptikpiPush.config();
     if (trackingId == null || config.trackUrl == null) return null;
     Context appContext = context.getApplicationContext();
+    Map<String, String> fields = reportedFields(data, config.reportFields);
+    // Kept now, not when its turn comes: a backlog being flushed ahead of it may outlast the
+    // time Android gives the push, and the next init sends what's kept.
+    String key = status + "_" + trackingId;
+    if (!appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(key)) {
+      keep(appContext.getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE), key, trackingId,
+          status, 1, fields);
+    }
     // One thread, in order: an impression is sent before the click of the same tap. The new
     // report goes first (Android may end the process soon after a push is handled). When it
     // gets through, the kept ones follow; while the endpoint is down they wait, rather than
     // each new report retrying all of them.
     return EXECUTOR.submit(() -> {
-      Map<String, String> fields = reportedFields(data, config.reportFields);
       if (deliver(appContext, config, data, fields, trackingId, status, 1)) {
-        sendPending(appContext, config, status + "_" + trackingId);
+        sendPending(appContext, config, key);
       }
     });
   }
@@ -106,14 +113,7 @@ final class PushTracker {
       pending.edit().remove(key).apply();
       return true;
     }
-    boolean isKept = pending.contains(key) || pending.getAll().size() < MAX_PENDING;
-    if (isKept) {
-      try {
-        pending.edit().putString(key, pendingEntry(trackingId, status, attempt, fields)).commit();
-      } catch (Exception e) {
-        Log.w(OptikpiPush.TAG, "Unable to keep a report: " + e.getMessage());
-      }
-    }
+    boolean isKept = keep(pending, key, trackingId, status, attempt, fields);
     if (send(config, data, fields, trackingId, status)) {
       sent.edit().putLong(key, System.currentTimeMillis()).apply();
       pending.edit().remove(key).apply();
@@ -125,6 +125,18 @@ final class PushTracker {
       Log.w(OptikpiPush.TAG, status + " for " + trackingId + " dropped after " + attempt + " tries");
     }
     return false;
+  }
+
+  /** Saves the report for a resend; false when the list is full (then it isn't kept). */
+  private static boolean keep(SharedPreferences pending, String key, String trackingId, String status,
+      int attempt, Map<String, String> fields) {
+    if (!pending.contains(key) && pending.getAll().size() >= MAX_PENDING) return false;
+    try {
+      pending.edit().putString(key, pendingEntry(trackingId, status, attempt, fields)).commit();
+    } catch (Exception e) {
+      Log.w(OptikpiPush.TAG, "Unable to keep a report: " + e.getMessage());
+    }
+    return true;
   }
 
   /** What's kept of a report: `{"trackingId", "status", "attempts"}`, plus `fields` when any. */
