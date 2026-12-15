@@ -24,6 +24,8 @@
   /** A queued report is dropped after this many failed sends, or when the queue is full. */
   const MAX_QUEUED_ATTEMPTS = 10;
   const MAX_QUEUED_EVENTS = 100;
+  /** A stalled request gives up after this, rather than use up the worker's lifetime. */
+  const POST_TIMEOUT_MS = 10000;
   const DB_NAME = "optikpi-push";
   const DB_STORE = "pendingEvents";
 
@@ -180,9 +182,11 @@
   }
 
   function getTrackingIdFromPayload(payload) {
-    const trackingId =
-      payload.data?.analyticsLabel || payload.data?.analytics_label || payload.data?.trackingId;
-    return trackingId && String(trackingId).trim() ? String(trackingId).trim() : null;
+    // The first alias that isn't blank: a blank analyticsLabel doesn't hide a valid trackingId.
+    const trackingId = [payload.data?.analyticsLabel, payload.data?.analytics_label, payload.data?.trackingId]
+      .map((value) => (value == null ? "" : String(value).trim()))
+      .find(Boolean);
+    return trackingId ?? null;
   }
 
   /** Keys that mark a push as OptiKPI's: its tracking id under any name, or `optikpiKey`. */
@@ -398,6 +402,7 @@
       method: "POST",
       headers: trackHeaders(config.trackUrl, origin()),
       body: JSON.stringify({ trackingId: event.trackingId, status: event.status, platform: "web" }),
+      signal: AbortSignal.timeout?.(POST_TIMEOUT_MS),
     }).then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     });
@@ -424,8 +429,9 @@
     }
   }
 
-  // Reports that failed every try wait in IndexedDB and are sent with the next push, tap or
-  // worker start. OptiKPI counts each trackingId + status once, so a resend is safe.
+  // Each report is kept in IndexedDB before it's sent and removed once sent, so one the browser
+  // interrupts, or that failed every try, goes with the next push, tap or worker start. OptiKPI
+  // counts each trackingId + status once, so a resend is safe.
 
   function withStore(mode, use) {
     return new Promise((resolve, reject) => {
@@ -493,6 +499,8 @@
       .then(async (events) => {
         for (const event of events ?? []) {
           const key = `${event.status}:${event.trackingId}`;
+          // Being sent right now by sendTrackEvent, or already sent by this worker.
+          if (reportedEvents.has(key)) continue;
           if (await postWithRetry(event, [])) {
             reportedEvents.add(key);
             await unqueueEvent(event);
@@ -519,11 +527,14 @@
 
     return Promise.all([
       flushQueuedEvents(),
-      postWithRetry(event).then((isSent) => {
-        if (isSent) return;
-        reportedEvents.delete(cacheKey);
-        return queueEvent(event);
-      }),
+      // Kept before the send: a worker stopped mid-send leaves it for the next run.
+      queueEvent(event)
+        .then(() => postWithRetry(event))
+        .then((isSent) => {
+          if (isSent) return unqueueEvent(event);
+          // Stays queued for the next flush.
+          reportedEvents.delete(cacheKey);
+        }),
     ]);
   }
 

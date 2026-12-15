@@ -71,6 +71,7 @@
     { "data": { "analytics_label": "t2" }, "expected": "t2" },
     { "data": { "trackingId": "t3" }, "expected": "t3" },
     { "data": { "analyticsLabel": "  " }, "expected": null },
+    { "data": { "analyticsLabel": "   ", "trackingId": "t4" }, "expected": "t4" },
     { "data": {}, "expected": null }
   ],
 
