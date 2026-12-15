@@ -96,6 +96,10 @@ export const OptikpiPush: {
 };
 
 export namespace PushPayload {
+  /** Buttons drawn at most (the rest of `buttons` is ignored). */
+  const MAX_BUTTONS: number;
+  /** Carousel images used at most. */
+  const MAX_CAROUSEL_IMAGES: number;
   function toStringMap(data: PushData | null | undefined): Record<string, string>;
   function trackingId(data: Record<string, string>): string | null;
   function isOptikpiPush(data: Record<string, string>): boolean;

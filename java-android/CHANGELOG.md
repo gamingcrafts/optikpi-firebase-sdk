@@ -3,6 +3,7 @@
 ## 0.1.0
 
 First Java Android release.
+- Carousel auto-flip about every 5 s (Android's alarm floor).
 - Draws OptiKPI pushes from FCM: title, body, picture (large icon), banner, and up to 3 action buttons. Push styles, from the fields OptiKPI's push composer sends: timer (live countdown, removed at the end), progress bar, carousel (arrows, dots, auto-flip) and banner overlay.
 - Opens a tap's or button's target through the app's `onOpen` listener (paths) or the browser (http(s) URLs), with `appLinks` and `customActionRoutes` for button actions.
 - `Config.Builder.reportFields(keys)`: push data keys (such as `environment`) copied into each report's body, and kept with reports that wait for a resend.

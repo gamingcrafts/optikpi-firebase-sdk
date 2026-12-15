@@ -1,10 +1,9 @@
 apply plugin: "com.android.library"
 
-// Carousel and banner overlay on Android: the shared android-rich sources. In this repo they sit
-// beside react-native/; a vendored copy of the package carries them inside it. Their code uses
-// com.optikpi.push.R, hence this namespace.
-def richDir = ["../../android-rich", "../android-rich"].collect { file(it) }.find { it.exists() }
-if (richDir == null) throw new GradleException("@optikpi/push-react-native: android-rich not found")
+// Carousel and banner overlay on Android: the package's copy of the repo's android-rich sources
+// (test/android-rich.test.js keeps it equal). Their code uses com.optikpi.push.R, hence this
+// namespace.
+def richDir = file("../android-rich")
 
 android {
     namespace "com.optikpi.push"

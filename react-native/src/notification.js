@@ -78,14 +78,16 @@ export function buildNotification({ id, data, title, body, imageUrl, config, pla
 }
 
 /**
- * The push data of a notification the SDK drew, or of an OptiKPI push iOS drew itself (Notifee
- * gets presses on those too, with the push's own data); null for any other notification.
+ * The push data of a notification the SDK drew, or of an OptiKPI push iOS drew itself (on iOS
+ * Notifee gets presses on those too, with the push's own data and Firebase's message id); null
+ * for any other notification, such as the app's own Notifee ones.
  */
-export function readNotificationData(notification) {
+export function readNotificationData(notification, platform) {
   const raw = notification?.data?.[DATA_KEY];
   if (typeof raw !== "string") {
     const data = payload.toStringMap(notification?.data);
-    return payload.isOptikpiPush(data) ? data : null;
+    const isIosRemote = platform === "ios" && Boolean(data["gcm.message_id"]);
+    return isIosRemote && payload.isOptikpiPush(data) ? data : null;
   }
   try {
     const data = JSON.parse(raw);

@@ -104,5 +104,12 @@ test("readNotificationData ignores notifications that aren't the SDK's", () => {
 
 test("readNotificationData reads an OptiKPI push iOS drew itself (its own data)", () => {
   const n = { id: "ios-1", data: { analyticsLabel: "t1", url: "/games", "gcm.message_id": "m1" } };
-  assert.deepEqual(readNotificationData(n), n.data);
+  assert.deepEqual(readNotificationData(n, "ios"), n.data);
+});
+
+test("readNotificationData leaves the app's own Notifee notifications alone", () => {
+  // OptiKPI-looking keys, but no Firebase message id, or on Android: the app's own notification.
+  assert.equal(readNotificationData({ data: { notification_id: "n1" } }, "ios"), null);
+  const remote = { data: { analyticsLabel: "t1", "gcm.message_id": "m1" } };
+  assert.equal(readNotificationData(remote, "android"), null);
 });
