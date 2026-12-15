@@ -60,10 +60,25 @@ final class PushTracker {
     // The new report first (the OS may end a background isolate soon). When it gets through,
     // the kept ones follow; while the endpoint is down they wait, rather than each new report
     // retrying all of them.
+    final fields = reportedFields(data, config.reportFields);
+    // Kept now, not when its turn in the queue comes: a backlog being sent ahead of it may
+    // outlast the time the OS gives the isolate, and the next init sends what's kept.
+    final kept = _keep(trackingId, status, fields).catchError((Object error) {
+      pushWarn('Unable to keep a report: $error');
+    });
     return _enqueue(() async {
-      final fields = reportedFields(data, config.reportFields);
+      await kept;
       if (await _deliver(trackingId, status, 1, fields)) await _sendPending(skipKey: key);
     });
+  }
+
+  /// Saves a new report for a resend, unless it's already sent or kept, or the list is full.
+  Future<void> _keep(String trackingId, String status, Map<String, String> fields) async {
+    final key = '${status}_$trackingId';
+    if (await _prefs.containsKey('$_sentPrefix$key')) return;
+    if (await _prefs.containsKey('$_pendingPrefix$key')) return;
+    if ((await _pendingKeys()).length >= maxPending) return;
+    await _prefs.setString('$_pendingPrefix$key', pendingEntry(trackingId, status, 1, fields));
   }
 
   /// Sends the reports kept after a failure, and forgets sent reports older than [sentKeep].

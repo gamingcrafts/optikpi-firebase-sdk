@@ -118,6 +118,15 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
     return false;
   }
 
+  /** Saves a new report for a resend, unless it's already sent or the list is full. */
+  async function keep(id, status, fields) {
+    const key = `${status}_${id}`;
+    if ((await storage.getItem(SENT_PREFIX + key)) != null) return;
+    if ((await storage.getItem(PENDING_PREFIX + key)) != null) return;
+    if ((await pendingKeys()).length >= MAX_PENDING) return;
+    await storage.setItem(PENDING_PREFIX + key, pendingEntry(id, status, 1, fields));
+  }
+
   async function sendPending(skipKey) {
     const keys = (await pendingKeys()).filter((key) => key.slice(PENDING_PREFIX.length) !== skipKey);
     for (const [storageKey, raw] of await readItems(storage, keys)) {
@@ -155,9 +164,14 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
     track(data, status) {
       const id = readTrackingId(data);
       if (!id || !config.trackUrl) return Promise.resolve();
+      const fields = reportedFields(data, config.reportFields);
+      const key = `${status}_${id}`;
+      // Kept now, not when its turn in the queue comes: a backlog being sent ahead of it may
+      // outlast the app (a tap that opens the browser), and the next start sends what's kept.
+      const kept = keep(id, status, fields).catch((error) => warn(`Unable to keep a report: ${error}`));
       return enqueue(async () => {
-        const fields = reportedFields(data, config.reportFields);
-        if (await deliver(id, status, 1, fields)) await sendPending(`${status}_${id}`);
+        await kept;
+        if (await deliver(id, status, 1, fields)) await sendPending(key);
       });
     },
     /** Sends kept reports, and forgets sent reports older than 30 days. */

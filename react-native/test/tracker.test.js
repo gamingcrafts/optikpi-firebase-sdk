@@ -149,3 +149,19 @@ test("sends the push's reportFields with the report, also when resent", async ()
   await tracker(reporting).flush();
   assert.deepEqual(server.reports.at(-1), { environment: "PROD", trackingId: "t1", status: "impression", platform: "android" });
 });
+
+test("a new report is kept at once, even while a backlog is still sending", async () => {
+  const { server, storage, tracker } = setup();
+  let release;
+  const blocked = new Promise((resolve) => (release = resolve));
+  const slow = tracker({ fetchImpl: async (url, init) => (await blocked, server.fetch(url, init)) });
+  await storage.setItem("optikpi_push.pending.impression_old", JSON.stringify({ trackingId: "old", status: "impression", attempts: 1 }));
+  const flushed = slow.flush();
+  const tracked = slow.track({ analyticsLabel: "t1" }, CLICK);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok(storage.map.has("optikpi_push.pending.click_t1"));
+  release();
+  await Promise.all([flushed, tracked]);
+  assert.deepEqual(server.sent.sort(), ["click_t1", "impression_old"]);
+  assert.ok(!storage.map.has("optikpi_push.pending.click_t1"));
+});
