@@ -82,6 +82,25 @@ public final class RichPush {
       List<String> imageUrls,
       boolean autoRotate,
       String textPosition) {
+    return decorate(context, tag, id, style, title, body, imageUrls, autoRotate, textPosition,
+        System.nanoTime() + TimeUnit.SECONDS.toNanos(DOWNLOAD_SECONDS));
+  }
+
+  /**
+   * As above, with the downloads ending at {@code deadlineNanos} ({@link System#nanoTime}), so a
+   * caller that already spent part of its message time on images stays within it.
+   */
+  public static boolean decorate(
+      Context context,
+      String tag,
+      int id,
+      String style,
+      String title,
+      String body,
+      List<String> imageUrls,
+      boolean autoRotate,
+      String textPosition,
+      long deadlineNanos) {
     Context app = context.getApplicationContext();
     boolean isCarousel = CAROUSEL.equals(style);
     if (!isCarousel && !BANNER_OVERLAY.equals(style)) return false;
@@ -96,12 +115,11 @@ public final class RichPush {
     List<String> urls = imageUrls.subList(0, Math.min(imageUrls.size(), isCarousel ? MAX_SLIDES : 1));
     List<Future<Bitmap>> downloads = new ArrayList<>();
     for (String url : urls) downloads.add(DOWNLOADS.submit(() -> download(url)));
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(DOWNLOAD_SECONDS);
     int count = 0;
     for (Future<Bitmap> download : downloads) {
       Bitmap bitmap;
       try {
-        bitmap = download.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+        bitmap = download.get(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
       } catch (Exception error) {
         download.cancel(true);
         bitmap = null;

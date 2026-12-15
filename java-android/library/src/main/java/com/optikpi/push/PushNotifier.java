@@ -128,11 +128,13 @@ final class PushNotifier {
     if (imageUrl == null && bannerUrl == null) return true;
     // All at once, under one deadline that fits FCM's time limit for handling a message.
     long deadline = System.currentTimeMillis() + IMAGE_DEADLINE_MS;
+    long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(IMAGE_DEADLINE_MS);
     Future<Bitmap> iconDownload = IMAGE_EXECUTOR.submit(() -> download(imageUrl, MAX_ICON_SIDE));
     Future<Bitmap> bannerDownload = IMAGE_EXECUTOR.submit(() -> download(bannerUrl, MAX_BANNER_SIDE));
     Bitmap icon = await(iconDownload, deadline);
     Bitmap banner = await(bannerDownload, deadline);
-    if (icon == null && banner == null) return true;
+    // A carousel still tries its other slides when the first one didn't load.
+    if (icon == null && banner == null && !isCarousel) return true;
 
     if (icon != null) builder.setLargeIcon(icon);
     if (banner != null) {
@@ -147,12 +149,15 @@ final class PushNotifier {
     }
     // A push the player already tapped or dismissed stays gone; otherwise the update replaces it
     // silently.
-    if (isActive(context, id)) post(manager, id, builder.setOnlyAlertOnce(true));
-    // Carousel and banner overlay: the same notification again, with their expanded view.
+    if ((icon != null || banner != null) && isActive(context, id)) {
+      post(manager, id, builder.setOnlyAlertOnce(true));
+    }
+    // Carousel and banner overlay: the same notification again, with their expanded view. Its
+    // downloads share the deadline above, so the whole push stays within FCM's time limit.
     if ((isCarousel || isOverlay) && isActive(context, id)) {
       List<String> images = isCarousel ? style.images : Collections.singletonList(bannerUrl);
       RichPush.decorate(context, TAG, id, style.type, title, body, images, style.autoRotate,
-          style.textPosition);
+          style.textPosition, deadlineNanos);
     }
     return true;
   }
