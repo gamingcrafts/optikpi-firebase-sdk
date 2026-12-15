@@ -4,6 +4,7 @@
 
 First release, on the same payload contract and fixtures as the web and Java Android SDKs.
 
+- Carousel auto-flip about every 5 s (Android's alarm floor). README: the iOS AppDelegate step.
 - `onOtherInitialMessage`: the launch tap of another sender's push goes back to the app. iOS
   foreground presentation is left as the app set it.
 - Draws OptiKPI pushes in the foreground and data-only pushes in the background: title, body,

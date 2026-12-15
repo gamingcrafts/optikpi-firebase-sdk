@@ -143,7 +143,7 @@ The fields are in [`../contract/push-payload.md`](../contract/push-payload.md#pu
   removed at the end, and one that arrives after its end isn't shown.
 - **Progress**: a progress bar; `indeterminate` is a moving bar.
 - **Carousel**: one image at a time in the expanded notification (up to 5), with previous/next
-  arrows and dots; `transition: auto` also flips every 3 seconds (an arrow tap stops it).
+  arrows and dots; `transition: auto` also flips about every 5 seconds, later when Android delays it (an arrow tap stops it).
 - **Banner overlay**: title and body drawn over the banner at `bannerTextPosition` (top, center or
   bottom) in the expanded notification.
 

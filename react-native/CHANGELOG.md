@@ -5,6 +5,10 @@
 First release, on the same payload contract and fixtures as the web, Java Android and Flutter
 SDKs. Built on React Native Firebase messaging and Notifee.
 
+- The package carries its own copy of android-rich (`android-rich/`), so a copied or vendored
+  package builds on Android. Notifee presses without the SDK's envelope count only for iOS pushes
+  with a Firebase message id, so the app's own Notifee notifications are left alone.
+- `MAX_BUTTONS` and `MAX_CAROUSEL_IMAGES` in `index.d.ts`. Carousel auto-flip about every 5 s.
 - `onOtherInitialNotification` / `onOtherInitialMessage` in `start`: a launch by the app's own
   notification or another sender's push goes back to the app.
 - Draws OptiKPI pushes in the foreground and data-only pushes in the background: title, body,

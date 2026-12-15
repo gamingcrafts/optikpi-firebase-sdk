@@ -51,7 +51,9 @@ public final class RichPush {
 
   private static final String TAG = "OptikpiPush";
   /** How long each slide shows in an {@code auto} carousel. */
-  static final long FLIP_MS = 3_000;
+  // Android holds an alarm less than ~5 s ahead to 5 s, and an inexact one (no exact-alarm
+  // permission) can come later still.
+  static final long FLIP_MS = 5_000;
   /** About a minute of rotation, then it stays (the arrows still work). */
   static final int MAX_AUTO_FLIPS = 20;
   private static final int MAX_SLIDES = 5;

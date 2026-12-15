@@ -22,7 +22,8 @@ dependencies:
       ref: flutter-v0.1.0
 ```
 
-**Android** (minSdk 24): `flutter_local_notifications` needs core library desugaring in
+**Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;
+the build fails at `checkDebugAarMetadata` below it): it also needs core library desugaring in
 `android/app/build.gradle(.kts)`:
 
 ```kotlin
@@ -44,6 +45,19 @@ and, for the action buttons, this receiver inside `<application>` in
 and upload your APNs key to Firebase. For pictures, the timer and progress lines and impression
 reports on pushes iOS draws itself, add the
 [Notification Service Extension](../ios-notification-service).
+
+In `ios/Runner/AppDelegate.swift`, let flutter_local_notifications receive foreground pushes and
+taps (its iOS setup), before `GeneratedPluginRegistrant.register(with: self)`:
+
+```swift
+import flutter_local_notifications
+
+// in application(_:didFinishLaunchingWithOptions:)
+FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
+  GeneratedPluginRegistrant.register(with: registry)
+}
+UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+```
 
 ## Integrate
 
@@ -158,7 +172,7 @@ So OptiKPI should send **data-only pushes to Android** (buttons, styles, impress
 **with a `notification` block and `mutable-content` to iOS**.
 
 On Android a carousel shows one image at a time with arrows and dots (`transition: auto` also
-flips every 3 seconds), and a banner overlay draws the title and body over the banner. Both come
+flips about every 5 seconds, later when Android delays it), and a banner overlay draws the title and body over the banner. Both come
 from the SDK's Android part, shared with the Java SDK ([android-rich](../android-rich)); rebuild
 the app after adding or updating the SDK. The timer counts down in the header and the push
 is removed at the end, unless `dismiss_on_expire` is `false`; a timer push that arrives after its

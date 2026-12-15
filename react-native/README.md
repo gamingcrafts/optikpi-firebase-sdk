@@ -123,8 +123,10 @@ So OptiKPI should send **data-only pushes to Android** (buttons, styles, impress
 **with a `notification` block and `mutable-content` to iOS**.
 
 On Android a carousel shows one image at a time with arrows and dots (`transition: auto` also
-flips every 3 seconds), and a banner overlay draws the title and body over the banner. Both come
-from the SDK's Android part, shared with the Java SDK ([android-rich](../android-rich)); rebuild
+flips about every 5 seconds, later when Android delays it), and a banner overlay draws the title and body over the banner. Both come
+from the SDK's Android part, shared with the Java SDK. The package carries its own copy in
+`android-rich/` (of the repo's [android-rich](../android-rich)), so a copied or vendored package
+builds on its own; rebuild
 the app after adding or updating the SDK. The timer counts down in the header and the push
 is removed at the end, unless `dismiss_on_expire` is `false`; a timer push that arrives after its
 end isn't shown. A progress push shows

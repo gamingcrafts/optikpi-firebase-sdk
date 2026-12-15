@@ -10,5 +10,6 @@ The SDK's notification library posts the push as usual; `RichPush.decorate` then
 notification again with the carousel or overlay as its expanded view, so taps, buttons and reports
 stay with the SDK.
 
-The React Native package looks for it at `../android-rich` (this repo) or inside the package
-(`android-rich/`): an app that vendors the package copies this folder into it.
+The React Native package can't reach a sibling folder once it is copied into an app, so it
+carries a copy in `react-native/android-rich/`. After changing this folder, copy `src/` there too:
+`react-native/test/android-rich.test.js` fails until the two match.
