@@ -110,54 +110,66 @@ final class PushNotifier {
     final isIos = platform == TargetPlatform.iOS;
     final text = PushContent(id: id, data: data, title: title, body: body, style: style);
 
+    // Android reports the impression while the images load, not before: a slow endpoint or a
+    // backlog of kept reports must not eat into the time the OS gives a background message.
+    var posted = Future<void>.value();
     if (!isIos) {
       await _show(text, config, platform);
-      await onPosted?.call();
-      if (imageUrl == null && bannerUrl == null) return true;
-    }
-
-    final deadline = Future<void>.delayed(imageDeadline);
-    Future<Uint8List?> load(String? url, int maxSide) =>
-        Future.any([_download(url, maxSide), deadline.then((_) => null)]);
-    final (icon, banner) = await (
-      isIos ? Future<Uint8List?>.value() : load(imageUrl, maxIconSide),
-      load(bannerUrl ?? (isIos ? imageUrl : null), maxBannerSide),
-    ).wait;
-
-    if (isIos) {
-      final file = banner == null ? null : await _saveAttachment(id, banner);
-      await _show(
-        PushContent(id: id, data: data, title: title, body: body, style: style, bannerFile: file),
-        config,
-        platform,
-      );
-      await onPosted?.call();
-    } else if (icon != null || banner != null) {
-      // A timer that ended while the images loaded isn't posted again.
-      if (style.type == PushStyleType.timer && style.endsAt! <= _now().millisecondsSinceEpoch) {
+      posted = Future.sync(() => onPosted?.call());
+      if (imageUrl == null && bannerUrl == null) {
+        await posted;
         return true;
       }
-      // Tapped or dismissed while the images loaded: posting again would bring it back.
-      if (!await _isActive(id)) return true;
-      await _show(
-        PushContent(
-          id: id,
-          data: data,
-          title: title,
-          body: body,
-          style: style,
-          icon: icon,
-          banner: banner,
-        ),
-        config,
-        platform,
-        isUpdate: true,
-      );
     }
-    final isRich =
-        style.type == PushStyleType.carousel || style.type == PushStyleType.bannerOverlay;
-    if (!isIos && isRich && await _isActive(id)) await _drawRich(id, title, body, style, bannerUrl);
-    return true;
+
+    try {
+      final deadline = Future<void>.delayed(imageDeadline);
+      Future<Uint8List?> load(String? url, int maxSide) =>
+          Future.any([_download(url, maxSide), deadline.then((_) => null)]);
+      final (icon, banner) = await (
+        isIos ? Future<Uint8List?>.value() : load(imageUrl, maxIconSide),
+        load(bannerUrl ?? (isIos ? imageUrl : null), maxBannerSide),
+      ).wait;
+
+      if (isIos) {
+        final file = banner == null ? null : await _saveAttachment(id, banner);
+        await _show(
+          PushContent(id: id, data: data, title: title, body: body, style: style, bannerFile: file),
+          config,
+          platform,
+        );
+        await onPosted?.call();
+      } else if (icon != null || banner != null) {
+        // A timer that ended while the images loaded isn't posted again.
+        if (style.type == PushStyleType.timer && style.endsAt! <= _now().millisecondsSinceEpoch) {
+          return true;
+        }
+        // Tapped or dismissed while the images loaded: posting again would bring it back.
+        if (!await _isActive(id)) return true;
+        await _show(
+          PushContent(
+            id: id,
+            data: data,
+            title: title,
+            body: body,
+            style: style,
+            icon: icon,
+            banner: banner,
+          ),
+          config,
+          platform,
+          isUpdate: true,
+        );
+      }
+      final isRich =
+          style.type == PushStyleType.carousel || style.type == PushStyleType.bannerOverlay;
+      if (!isIos && isRich && await _isActive(id)) {
+        await _drawRich(id, title, body, style, bannerUrl);
+      }
+      return true;
+    } finally {
+      await posted;
+    }
   }
 
   /// Posts the push again with its carousel or overlay as the expanded view (native, Android).
