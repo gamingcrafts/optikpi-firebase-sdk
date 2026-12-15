@@ -1,0 +1,27 @@
+apply plugin: "com.android.library"
+
+// Carousel and banner overlay on Android: the package's copy of the repo's android-rich sources
+// (test/android-rich.test.js keeps it equal). Their code uses com.optikpi.push.R, hence this
+// namespace.
+def richDir = file("../android-rich")
+
+android {
+    namespace "com.optikpi.push"
+    compileSdk rootProject.ext.has("compileSdkVersion") ? rootProject.ext.compileSdkVersion : 35
+
+    defaultConfig {
+        minSdk rootProject.ext.has("minSdkVersion") ? rootProject.ext.minSdkVersion : 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.java.srcDir("$richDir/src/main/java")
+    sourceSets.main.res.srcDir("$richDir/src/main/res")
+}
+
+dependencies {
+    implementation "com.facebook.react:react-android"
+}

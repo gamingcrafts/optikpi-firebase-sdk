@@ -1,0 +1,143 @@
+{
+  "$comment": "Shared payload cases (see ../push-payload.md). Every push SDK's tests read this file and must give the same answers. Platform-only fields (Android's ctaLink, notification_id; web's fcmOptions.link) are tested in each SDK's own tests.",
+
+  "buttons": [
+    {
+      "name": "decodes the JSON string, trims labels and drops invalid entries",
+      "data": {
+        "buttons": "[{\"label\":\" Deposit \",\"action\":{\"type\":\"deeplink\",\"value\":\"app://deposit\"}},{\"label\":\"\",\"action\":{\"type\":\"url\",\"value\":\"https://x.example\"}},{\"label\":\"Unknown\",\"action\":{\"type\":\"launch\"}},{\"label\":\"Wallet\",\"action\":{\"type\":\"custom\",\"customData\":[{\"key\":\"type\",\"value\":\"wallet\"},{\"value\":\"no key\"}]}},{\"label\":\"Later\",\"action\":{\"type\":\"dismiss\"}}]"
+      },
+      "expected": [
+        { "label": "Deposit", "type": "deeplink", "value": "app://deposit", "customData": {} },
+        { "label": "Wallet", "type": "custom", "value": "", "customData": { "type": "wallet" } },
+        { "label": "Later", "type": "dismiss", "value": "", "customData": {} }
+      ]
+    },
+    { "name": "not JSON", "data": { "buttons": "not json" }, "expected": [] },
+    { "name": "not an array", "data": { "buttons": "{\"label\":\"Go\"}" }, "expected": [] },
+    { "name": "no buttons field", "data": {}, "expected": [] }
+  ],
+
+  "buttonTargets": {
+    "appLinks": { "deposit": "/wallet/deposit" },
+    "customActionRoutes": { "wallet": "/wallet" },
+    "cases": [
+      { "action": { "type": "deeplink", "value": "app://Deposit" }, "expected": "/wallet/deposit" },
+      { "action": { "type": "deeplink", "value": "app://unknown" }, "expected": null },
+      { "action": { "type": "deeplink", "value": "/games" }, "expected": "/games" },
+      { "action": { "type": "deeplink", "value": " https://x.example/a " }, "expected": "https://x.example/a" },
+      { "action": { "type": "deeplink", "value": "myapp://host/promo" }, "expected": "/promo" },
+      { "action": { "type": "deeplink", "value": "//evil.example/x" }, "expected": null },
+      { "action": { "type": "deeplink", "value": "" }, "expected": null },
+      { "action": { "type": "url", "value": "https://x.example/a" }, "expected": "https://x.example/a" },
+      { "action": { "type": "url", "value": "javascript:alert(1)" }, "expected": null },
+      { "action": { "type": "url", "value": "ftp://x.example/a" }, "expected": null },
+      { "action": { "type": "custom", "customData": [{ "key": "type", "value": "wallet" }] }, "expected": "/wallet" },
+      { "action": { "type": "custom", "customData": [{ "key": "type", "value": "missing" }] }, "expected": null },
+      {
+        "action": { "type": "custom", "customData": [{ "key": "type", "value": "openHtmlLink" }, { "key": "supplemental", "value": "https://x.example" }] },
+        "expected": "https://x.example"
+      },
+      {
+        "action": { "type": "custom", "customData": [{ "key": "type", "value": "openHtmlLink" }, { "key": "supplemental", "value": "not a url" }] },
+        "expected": null
+      },
+      { "action": { "type": "dismiss" }, "expected": null }
+    ]
+  },
+
+  "tapTarget": [
+    { "data": { "url": "/games", "click_action": "/other", "clickLink": "https://r.example/x" }, "expected": "/games" },
+    { "data": { "click_action": "/other", "clickLink": "https://r.example/x" }, "expected": "/other" },
+    { "data": { "clickLink": "https://r.example/x" }, "expected": "https://r.example/x" },
+    { "data": { "url": "  " }, "expected": null },
+    { "data": { "url": "javascript:alert(1)", "clickLink": "https://r.example/x" }, "expected": "https://r.example/x" },
+    { "data": { "url": "//evil.example/x" }, "expected": null },
+    { "data": { "url": "intent://scan#Intent;end" }, "expected": null },
+    { "data": { "click_action": "DATA:text/html,hi", "url": " myapp://promo " }, "expected": "myapp://promo" },
+    { "data": {}, "expected": null }
+  ],
+
+  "trackTapClick": [
+    { "name": "the campaign redirect records the click itself", "data": { "clickLink": "https://r.example/x" }, "expected": false },
+    { "name": "url wins over the redirect", "data": { "url": "/games", "clickLink": "https://r.example/x" }, "expected": true },
+    { "name": "click_action wins over the redirect", "data": { "click_action": "/a", "clickLink": "https://r.example/x" }, "expected": true },
+    { "name": "no target", "data": {}, "expected": true },
+    { "name": "an unsafe url is skipped, so the campaign link is the target", "data": { "url": "javascript:alert(1)", "clickLink": "https://r.example/x" }, "expected": false }
+  ],
+
+  "trackingId": [
+    { "data": { "analyticsLabel": " t1 ", "trackingId": "t9" }, "expected": "t1" },
+    { "data": { "analytics_label": "t2" }, "expected": "t2" },
+    { "data": { "trackingId": "t3" }, "expected": "t3" },
+    { "data": { "analyticsLabel": "  " }, "expected": null },
+    { "data": { "analyticsLabel": "   ", "trackingId": "t4" }, "expected": "t4" },
+    { "data": {}, "expected": null }
+  ],
+
+  "isOptikpiPush": [
+    { "data": { "analyticsLabel": "t1", "title": "Hi" }, "expected": true },
+    { "data": { "trackingId": "t3" }, "expected": true },
+    { "data": { "optikpiKey": "k1", "title": "Hi" }, "expected": true },
+    { "data": { "optikpiKey": "  ", "analyticsLabel": " " }, "expected": true },
+    { "data": { "analyticsLabel": " ", "trackingId": "" }, "expected": false },
+    { "data": { "title": "Order shipped", "body": "From the app's own backend" }, "expected": false },
+    { "data": {}, "expected": false }
+  ],
+
+  "carouselImage": [
+    { "data": { "carousel": "{\"transition\":\"slide\",\"images\":[\"\",\"ftp://a/b.png\",\"https://img/1.png\"]}" }, "expected": "https://img/1.png" },
+    { "data": { "carousel": "{\"images\":[]}" }, "expected": null },
+    { "data": { "carousel": "broken" }, "expected": null },
+    { "data": {}, "expected": null }
+  ],
+
+  "pushStyle": [
+    {"name": "no style", "data": {}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer in epoch milliseconds", "data": {"notification_type": "timer", "timer_end_at": "1767225600000"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer in epoch seconds, type in another case", "data": {"notification_type": " Timer ", "timer_end_at": "1767225600"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer kept after its end", "data": {"notification_type": "timer", "timer_end_at": "1767225600000", "dismiss_on_expire": "false"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": false, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer dismiss flag as 1", "data": {"notification_type": "timer", "timer_end_at": "1767225600000", "dismiss_on_expire": "1"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer without a usable end", "data": {"notification_type": "timer", "timer_end_at": "soon"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer as ISO 8601 UTC", "data": {"notification_type": "timer", "timer_end_at": "2026-01-01T00:00:00Z"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer as ISO 8601 with an offset and milliseconds", "data": {"notification_type": "timer", "timer_end_at": "2026-01-01T05:00:00.250+05:00"}, "expected": {"type": "timer", "endsAt": 1767225600250, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "ISO time without an offset is ambiguous", "data": {"notification_type": "timer", "timer_end_at": "2026-01-01T00:00:00"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "ISO date that doesn't exist", "data": {"notification_type": "timer", "timer_end_at": "2026-02-30T00:00:00Z"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer end too long to be a date", "data": {"notification_type": "timer", "timer_end_at": "99999999999999999"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "timer already over still parses (the SDK then skips the push)", "data": {"notification_type": "timer", "timer_end_at": "0"}, "expected": {"type": "timer", "endsAt": 0, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with the defaults", "data": {"notification_type": "progress_bar"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with a value", "data": {"notification_type": "progress_bar", "progress_current": "60"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 60, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress clamped to its max", "data": {"notification_type": "progress_bar", "progress_current": "12", "progress_max": "10"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 10, "progressMax": 10, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress clamped at zero", "data": {"notification_type": "progress_bar", "progress_current": "-3", "progress_max": "5"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 5, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with a decimal value", "data": {"notification_type": "progress_bar", "progress_current": "2.5", "progress_max": "4"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 2.5, "progressMax": 4, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress value that is not a number starts at 0", "data": {"notification_type": "progress_bar", "progress_current": "lots"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress in exponent or special notation starts at 0", "data": {"notification_type": "progress_bar", "progress_current": "1e2", "progress_max": "Infinity"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress max 0 becomes 1", "data": {"notification_type": "progress_bar", "progress_current": "1", "progress_max": "0"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 1, "progressMax": 1, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with a negative max becomes 1", "data": {"notification_type": "progress_bar", "progress_current": "3", "progress_max": "-5"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 1, "progressMax": 1, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with padded numbers and direction", "data": {"notification_type": "progress_bar", "progress_current": " 30 ", "progress_max": " 60 ", "progress_direction": " Increment "}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 30, "progressMax": 60, "progressDirection": "increment", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress indeterminate", "data": {"notification_type": "progress_bar", "progress_direction": "indeterminate"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "indeterminate", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "progress with an unknown direction is static", "data": {"notification_type": "progress_bar", "progress_direction": "sideways"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "carousel, first 5 http(s) images", "data": {"carousel": "{\"transition\":\"auto\",\"images\":[\"https://img/1.png\",\"ftp://x/2.png\",\"https://img/3.png\",\"https://img/4.png\",\"https://img/5.png\",\"https://img/6.png\",\"https://img/7.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/3.png", "https://img/4.png", "https://img/5.png", "https://img/6.png"], "autoRotate": true, "textPosition": null}},
+    {"name": "carousel turned by hand", "data": {"carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}},
+    {"name": "carousel with one image is a plain push", "data": {"carousel": "{\"transition\":\"auto\",\"images\":[\"https://img/1.png\"]}"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "carousel whose images are not strings", "data": {"carousel": "{\"images\":[1,{\"url\":\"https://img/1.png\"},null]}"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "carousel whose images field is not a list", "data": {"carousel": "{\"images\":\"https://img/1.png\"}"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "banner overlay at the bottom by default", "data": {"bannerTextOverlay": "true", "bannerImageUrl": "https://img/banner.png"}, "expected": {"type": "bannerOverlay", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": "bottom"}},
+    {"name": "banner overlay at the top", "data": {"bannerTextOverlay": "TRUE", "bannerTextPosition": " top ", "bannerImageUrl": "https://img/banner.png"}, "expected": {"type": "bannerOverlay", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": "top"}},
+    {"name": "banner overlay with an unknown position", "data": {"bannerTextOverlay": "yes", "bannerTextPosition": "left", "bannerImageUrl": "https://img/banner.png"}, "expected": {"type": "bannerOverlay", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": "bottom"}},
+    {"name": "banner overlay from the first carousel image", "data": {"bannerTextOverlay": "1", "bannerTextPosition": "center", "carousel": "{\"images\":[\"https://img/1.png\"]}"}, "expected": {"type": "bannerOverlay", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": "center"}},
+    {"name": "banner overlay turned off", "data": {"bannerTextOverlay": "false", "bannerImageUrl": "https://img/banner.png"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "banner overlay without a banner", "data": {"bannerTextOverlay": "true"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "carousel wins over a banner overlay", "data": {"bannerTextOverlay": "true", "bannerImageUrl": "https://img/banner.png", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}},
+    {"name": "timer wins over a carousel", "data": {"notification_type": "timer", "timer_end_at": "1767225600000", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "unknown notification type falls back to the picture styles", "data": {"notification_type": "standard", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}}
+  ],
+
+  "progressText": [
+    {"value": 60, "max": 100, "expected": "▰▰▰▰▰▰▱▱▱▱ 60%"},
+    {"value": 0, "max": 5, "expected": "▱▱▱▱▱▱▱▱▱▱ 0%"},
+    {"value": 10, "max": 10, "expected": "▰▰▰▰▰▰▰▰▰▰ 100%"},
+    {"value": 1, "max": 3, "expected": "▰▰▰▱▱▱▱▱▱▱ 33%"},
+    {"value": 2.5, "max": 4, "expected": "▰▰▰▰▰▰▱▱▱▱ 63%"}
+  ]
+}
