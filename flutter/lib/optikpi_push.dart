@@ -58,6 +58,9 @@ abstract final class OptikpiPush {
   static ValueChanged<NotificationResponse>? _onOtherResponse;
   // The tap that launched the app is handled once, even if init runs again (hot restart aside).
   static bool _isLaunchHandled = false;
+  /// True while [init] runs: a tap that reaches the plugin's callback then is the one that
+  /// launched the app, and opens after the first frame, once the app's router exists.
+  static bool _isStarting = false;
   static final List<StreamSubscription<Object?>> _subscriptions = [];
 
   /// Logs what the SDK does (pushes, taps, reports) with the `[OptikpiPush]` prefix. Off by
@@ -107,6 +110,7 @@ abstract final class OptikpiPush {
     ValueChanged<NotificationResponse>? onOtherNotificationResponse,
     ValueChanged<RemoteMessage>? onOtherInitialMessage,
   }) async {
+    _isStarting = true;
     _config = PushConfig(
       trackUrl: trackUrl,
       appLinks: Map.unmodifiable(appLinks),
@@ -164,6 +168,8 @@ abstract final class OptikpiPush {
     }
 
     // Reports that failed earlier (no network, server down) are sent again.
+    // Left true if init throws: later taps then only wait for the next frame.
+    _isStarting = false;
     unawaited(_tracker!.flush());
   }
 
@@ -319,7 +325,9 @@ abstract final class OptikpiPush {
           requestSoundPermission: false,
         ),
       ),
-      onDidReceiveNotificationResponse: _ownsPlugin ? (response) => _onResponse(response) : null,
+      onDidReceiveNotificationResponse: _ownsPlugin
+          ? (response) => _onResponse(response, isLaunch: _isStarting)
+          : null,
       onDidReceiveBackgroundNotificationResponse: _ownsPlugin
           ? optikpiPushBackgroundResponse
           : null,
@@ -347,7 +355,8 @@ abstract final class OptikpiPush {
       return false;
     }
     // On a cold start the launching tap arrives twice: flutter_local_notifications passes it
-    // to the callback while it initializes, and again in its launch details.
+    // to the callback while it initializes (opened after the first frame, see _isStarting), and
+    // again in its launch details.
     if (!isFirstTap('${response.id}:${response.actionId}')) return true;
     _finishTap(
       handleTap(

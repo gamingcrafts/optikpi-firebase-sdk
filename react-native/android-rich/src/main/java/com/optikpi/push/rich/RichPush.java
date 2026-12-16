@@ -215,11 +215,16 @@ public final class RichPush {
       double value, double max, boolean indeterminate) {
     RemoteViews view = new RemoteViews(context.getPackageName(),
         isExpanded ? R.layout.optikpi_push_rich_meter : R.layout.optikpi_push_rich_meter_collapsed);
-    view.setTextViewText(R.id.optikpi_push_rich_title, title == null ? "" : title);
+    boolean hasTitle = title != null && !title.isEmpty();
     // The collapsed layout has no message or banner (a missing view would fail the whole push).
     if (isExpanded) {
+      view.setTextViewText(R.id.optikpi_push_rich_title, hasTitle ? title : "");
+      view.setViewVisibility(R.id.optikpi_push_rich_title, hasTitle ? View.VISIBLE : View.GONE);
       view.setTextViewText(R.id.optikpi_push_rich_body, body == null ? "" : body);
       view.setViewVisibility(R.id.optikpi_push_rich_body, body != null ? View.VISIBLE : View.GONE);
+    } else {
+      // A push with only a message shows it in the title's place.
+      view.setTextViewText(R.id.optikpi_push_rich_title, hasTitle ? title : (body == null ? "" : body));
     }
     if (icon != null) {
       view.setImageViewBitmap(R.id.optikpi_push_rich_icon, icon);
