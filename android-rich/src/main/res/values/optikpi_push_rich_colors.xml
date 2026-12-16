@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Timer and progress colours of OptiKPI's push preview; values-night has the dark ones. -->
+<resources>
+  <color name="optikpi_push_rich_accent">#FF6941C6</color>
+  <color name="optikpi_push_rich_muted">#FF667085</color>
+  <color name="optikpi_push_rich_track">#FFE4E7EC</color>
+</resources>

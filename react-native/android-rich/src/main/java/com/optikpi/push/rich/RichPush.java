@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.os.SystemClock;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 import android.view.Gravity;
@@ -63,6 +64,10 @@ public final class RichPush {
   private static final long MAX_BYTES = 5L * 1024 * 1024;
   /** Slides of pushes nobody dismissed are cleared after a day. */
   private static final long KEEP_FILES_MS = 24L * 60 * 60 * 1000;
+  /** Notification.EXTRA_PICTURE_ICON, API 31. */
+  private static final String EXTRA_PICTURE_ICON = "android.pictureIcon";
+  /** setProgressBar resolution: 2.5 of 4 still draws as 62.5%. */
+  private static final int PROGRESS_SCALE = 1000;
   private static final ExecutorService DOWNLOADS = Executors.newCachedThreadPool();
 
   private RichPush() {}
@@ -142,6 +147,120 @@ public final class RichPush {
       return false;
     }
     return show(app, tag, id, 0, isCarousel && autoRotate ? MAX_AUTO_FLIPS : 0);
+  }
+
+  /**
+   * Gives the posted timer push ({@code tag}, {@code id}) OptiKPI's countdown line under its text
+   * ("5:00 remaining"), counting down to {@code endsAt} (epoch ms). Its picture and banner stay.
+   * False when it is left as posted (the notification is gone or the view was refused).
+   */
+  public static boolean timer(
+      Context context, String tag, int id, String title, String body, long endsAt, boolean dismissOnExpire) {
+    return meter(context, tag, id, title, body, endsAt, dismissOnExpire, 0, 1, false);
+  }
+
+  /**
+   * Gives the posted progress push ({@code tag}, {@code id}) OptiKPI's bar: its percentage and a
+   * rounded bar at {@code value} of {@code max}, or a moving bar when {@code indeterminate}.
+   */
+  public static boolean progress(
+      Context context, String tag, int id, String title, String body, double value, double max,
+      boolean indeterminate) {
+    return meter(context, tag, id, title, body, 0, false, value, max, indeterminate);
+  }
+
+  /** Timer when {@code endsAt} is set, else progress. */
+  private static boolean meter(
+      Context context, String tag, int id, String title, String body, long endsAt,
+      boolean dismissOnExpire, double value, double max, boolean indeterminate) {
+    Context app = context.getApplicationContext();
+    StatusBarNotification posted = find(app, tag, id);
+    if (posted == null) return false;
+    Notification notification = posted.getNotification();
+    Bitmap icon = largeIcon(app, notification);
+    Bitmap banner = bigPicture(app, notification.extras);
+    long now = System.currentTimeMillis();
+
+    Notification.Builder builder = Notification.Builder.recoverBuilder(app, notification)
+        .setStyle(new Notification.DecoratedCustomViewStyle())
+        .setCustomContentView(meterView(app, false, title, body, icon, null, endsAt, value, max, indeterminate))
+        .setCustomBigContentView(meterView(app, true, title, body, icon, banner, endsAt, value, max, indeterminate))
+        // The countdown and the bar are in the views now, not the header or the system bar.
+        .setUsesChronometer(false)
+        .setWhen(posted.getPostTime())
+        .setProgress(0, 0, false)
+        .setLargeIcon((Icon) null)
+        .setOnlyAlertOnce(true);
+    // The banner and its summary are in the views too; the extras would only add to the size.
+    builder.getExtras().remove(Notification.EXTRA_SUMMARY_TEXT);
+    builder.getExtras().remove(Notification.EXTRA_PICTURE);
+    builder.getExtras().remove(EXTRA_PICTURE_ICON);
+    // Removal counts from this post.
+    if (endsAt > 0 && dismissOnExpire) {
+      if (endsAt <= now) return false;
+      builder.setTimeoutAfter(endsAt - now);
+    }
+    try {
+      notificationManager(app).notify(tag, id, builder.build());
+      return true;
+    } catch (RuntimeException error) {
+      Log.w(TAG, "timer/progress view not shown: " + error);
+      return false;
+    }
+  }
+
+  /** {@link #meter}'s view, expanded or collapsed (title, countdown or bar, icon). */
+  private static RemoteViews meterView(
+      Context context, boolean isExpanded, String title, String body, Bitmap icon, Bitmap banner, long endsAt,
+      double value, double max, boolean indeterminate) {
+    RemoteViews view = new RemoteViews(context.getPackageName(),
+        isExpanded ? R.layout.optikpi_push_rich_meter : R.layout.optikpi_push_rich_meter_collapsed);
+    view.setTextViewText(R.id.optikpi_push_rich_title, title == null ? "" : title);
+    // The collapsed layout has no message or banner (a missing view would fail the whole push).
+    if (isExpanded) {
+      view.setTextViewText(R.id.optikpi_push_rich_body, body == null ? "" : body);
+      view.setViewVisibility(R.id.optikpi_push_rich_body, body != null ? View.VISIBLE : View.GONE);
+    }
+    if (icon != null) {
+      view.setImageViewBitmap(R.id.optikpi_push_rich_icon, icon);
+      view.setViewVisibility(R.id.optikpi_push_rich_icon, View.VISIBLE);
+    }
+    if (isExpanded && banner != null) {
+      view.setImageViewBitmap(R.id.optikpi_push_rich_image, banner);
+      view.setViewVisibility(R.id.optikpi_push_rich_image, View.VISIBLE);
+    }
+    if (endsAt > 0) {
+      // ponytail: Chronometer shows m:ss / h:mm:ss whatever timer_format says; ss and
+      // dd:HH:mm:ss need a TextView re-posted every second, add if OptiKPI customers use them.
+      view.setViewVisibility(R.id.optikpi_push_rich_timer, View.VISIBLE);
+      view.setChronometer(R.id.optikpi_push_rich_countdown,
+          SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()), null, true);
+      view.setChronometerCountDown(R.id.optikpi_push_rich_countdown, true);
+    } else {
+      double share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+      view.setViewVisibility(R.id.optikpi_push_rich_progress, View.VISIBLE);
+      view.setTextViewText(R.id.optikpi_push_rich_percent, indeterminate ? "" : Math.round(share * 100) + "%");
+      view.setProgressBar(R.id.optikpi_push_rich_bar, PROGRESS_SCALE,
+          (int) Math.round(share * PROGRESS_SCALE), indeterminate);
+    }
+    return view;
+  }
+
+  /** The posted banner (BigPictureStyle), at most {@link #MAX_SIDE} in RGB_565 like the slides. */
+  private static Bitmap bigPicture(Context context, android.os.Bundle extras) {
+    Object picture = extras.get(Notification.EXTRA_PICTURE);
+    Bitmap bitmap = null;
+    if (picture instanceof Bitmap) {
+      bitmap = (Bitmap) picture;
+    } else if (extras.get(EXTRA_PICTURE_ICON) instanceof Icon) {
+      bitmap = toBitmap(((Icon) extras.get(EXTRA_PICTURE_ICON)).loadDrawable(context));
+    }
+    if (bitmap == null) return null;
+    float scale = Math.min(1f, (float) MAX_SIDE / Math.max(bitmap.getWidth(), bitmap.getHeight()));
+    Bitmap scaled = scale >= 1f ? bitmap : Bitmap.createScaledBitmap(bitmap,
+        Math.max(1, Math.round(bitmap.getWidth() * scale)),
+        Math.max(1, Math.round(bitmap.getHeight() * scale)), true);
+    return scaled.copy(Bitmap.Config.RGB_565, false);
   }
 
   /** Posts the notification again on slide {@code index}; false (and cleans up) once it's gone. */
@@ -290,7 +409,10 @@ public final class RichPush {
   private static Bitmap largeIcon(Context context, Notification notification) {
     Icon icon = notification.getLargeIcon();
     if (icon == null) return null;
-    Drawable drawable = icon.loadDrawable(context);
+    return toBitmap(icon.loadDrawable(context));
+  }
+
+  private static Bitmap toBitmap(Drawable drawable) {
     if (drawable instanceof BitmapDrawable) return ((BitmapDrawable) drawable).getBitmap();
     if (drawable == null || drawable.getIntrinsicWidth() <= 0 || drawable.getIntrinsicHeight() <= 0) {
       return null;

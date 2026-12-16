@@ -37,6 +37,10 @@ public final class OptikpiPushPlugin implements FlutterPlugin, MethodChannel.Met
 
   @Override
   public void onMethodCall(MethodCall call, MethodChannel.Result result) {
+    if ("timer".equals(call.method) || "progress".equals(call.method)) {
+      meter(call, result);
+      return;
+    }
     if (!"decorate".equals(call.method)) {
       result.notImplemented();
       return;
@@ -59,6 +63,27 @@ public final class OptikpiPushPlugin implements FlutterPlugin, MethodChannel.Met
           ? RichPush.decorate(context, tag, id, style, title, body, urls, isRotating, textPosition)
           : RichPush.decorate(context, tag, id, style, title, body, urls, isRotating, textPosition,
               System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs.longValue())));
+      main.post(() -> result.success(isDrawn));
+    });
+  }
+
+  /** RichPush.timer / RichPush.progress: posts the notification again, off the main thread. */
+  private void meter(MethodCall call, MethodChannel.Result result) {
+    String tag = call.argument("tag");
+    Integer id = call.argument("id");
+    String title = call.argument("title");
+    String body = call.argument("body");
+    boolean isTimer = "timer".equals(call.method);
+    Number endsAt = call.argument("endsAt");
+    Number value = call.argument("value");
+    Number max = call.argument("max");
+    WORKER.execute(() -> {
+      boolean isDrawn = id != null && (isTimer
+          ? endsAt != null && RichPush.timer(context, tag, id, title, body, endsAt.longValue(),
+              !Boolean.FALSE.equals(call.argument("dismissOnExpire")))
+          : RichPush.progress(context, tag, id, title, body,
+              value == null ? 0 : value.doubleValue(), max == null ? 100 : max.doubleValue(),
+              Boolean.TRUE.equals(call.argument("indeterminate"))));
       main.post(() -> result.success(isDrawn));
     });
   }

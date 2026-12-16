@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Android: timer and progress pushes look like OptiKPI's push preview. Timer: a countdown
+  (`5:00`) in the accent colour and `remaining` under the text. Progress: the percentage and
+  `Progress` over a rounded bar. The picture sits beside the title, the banner below; light and
+  dark colours follow the phone's theme.
+
 ## 0.1.1
 
 - Android: a carousel's slides share a 12 s image budget with the banner, so drawing a push

@@ -97,8 +97,8 @@ How each platform draws them:
 
 | Style | Android (Java, Flutter, React Native) | Web | iOS (Flutter, React Native) |
 |---|---|---|---|
-| `timer` | Live countdown in the header; removed at the end when `dismiss_on_expire`. | `⏱` and the end's local time under the body; notification `timestamp` set to the end. | The same `⏱` line. |
-| `progress` | Progress bar; `indeterminate` is a moving bar. | A text bar under the body, e.g. `▰▰▰▰▰▰▱▱▱▱ 60%` (none for `indeterminate`). | The same text bar. |
+| `timer` | As OptiKPI's preview: under the text, a live countdown (`5:00`) in the accent colour and `remaining`; the picture beside the title and the banner below. Removed at the end when `dismiss_on_expire`. Until that view is drawn (or if Android refuses it), a countdown in the header. | `⏱` and the end's local time under the body; notification `timestamp` set to the end. | The same `⏱` line. |
+| `progress` | As OptiKPI's preview: the percentage and `Progress` over a rounded bar in the accent colour; `indeterminate` is a moving bar with no percentage. Until that view is drawn, the system progress bar. | A text bar under the body, e.g. `▰▰▰▰▰▰▱▱▱▱ 60%` (none for `indeterminate`). | The same text bar. |
 | `carousel` | The expanded notification shows one image at a time with previous/next arrows and dots; `transition: auto` also flips about every 5 seconds, later when Android delays the alarm (20 flips at most; an arrow tap stops it). Until it's drawn, or when it can't be, the first image as the banner. | The first image as the banner. | The first image as the attachment. |
 | `bannerOverlay` | Title and body drawn over the banner at `bannerTextPosition`. | Banner with the text above it. | The banner as the attachment. |
 
@@ -107,7 +107,7 @@ percentage, rounded.
 
 **Not drawn yet** (the OptiKPI casino app's own Android code does these; the SDKs read the fields
 where noted, so a later version can add them):
-- `timer_format`: Android shows the system countdown (`m:ss`, `h:mm:ss`) whatever the format.
+- `timer_format`: Android counts down as `m:ss`, or `h:mm:ss` from an hour, whatever the format.
 - `progress_direction` `increment` / `decrement`: the bar stays at `progress_current`; it doesn't
   step through `update_thresholds` over time.
 
