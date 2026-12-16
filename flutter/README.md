@@ -19,7 +19,7 @@ dependencies:
     git:
       url: https://github.com/gamingcrafts/optikpi-firebase-sdk.git
       path: flutter
-      ref: flutter-v0.2.0
+      ref: flutter-v0.2.1
 ```
 
 **Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;

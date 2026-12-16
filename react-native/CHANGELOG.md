@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Android: timer and progress pushes stay in the notification panel on every Android version. On
+  some versions the panel couldn't draw their view ("Failed to resolve attribute") and removed the
+  push; the progress bar no longer uses a style that needs the phone's theme.
+
 ## 0.2.0
 
 - Android: timer and progress pushes look like OptiKPI's push preview. Timer: a countdown
