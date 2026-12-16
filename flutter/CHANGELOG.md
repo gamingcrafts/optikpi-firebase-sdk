@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Android: timer and progress pushes look like OptiKPI's push preview. Timer: a countdown
   (`5:00`) in the accent colour and `remaining` under the text. Progress: the percentage and

@@ -1,5 +1,5 @@
 group = "com.optikpi.push.flutter"
-version = "0.1.0"
+version = "0.2.0"
 
 plugins {
     id("com.android.library")
