@@ -79,12 +79,17 @@
           android:textSize="11sp" />
       </LinearLayout>
 
+      <!-- The plain horizontal style, not the Material one: the Material bar's platform drawables
+           need theme attributes (colorControlActivated, progressBarCornerRadius) that the
+           notification panel can't resolve on some Android versions, and it then drops the push. -->
       <ProgressBar
         android:id="@+id/optikpi_push_rich_bar"
-        style="@android:style/Widget.Material.ProgressBar.Horizontal"
+        style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
         android:layout_height="6dp"
         android:layout_marginTop="3dp"
+        android:maxHeight="6dp"
+        android:minHeight="6dp"
         android:indeterminateTint="@color/optikpi_push_rich_accent"
         android:progressDrawable="@drawable/optikpi_push_rich_bar" />
     </LinearLayout>
