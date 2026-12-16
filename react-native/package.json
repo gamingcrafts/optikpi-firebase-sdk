@@ -1,6 +1,6 @@
 {
   "name": "@optikpi/push-react-native",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "OptiKPI push notifications for React Native (Firebase Cloud Messaging and Notifee)",
   "license": "MIT",
   "private": true,

@@ -47,4 +47,22 @@ public final class OptikpiPushRichModule extends ReactContextBaseJavaModule {
     WORKER.execute(() -> promise.resolve(RichPush.decorate(getReactApplicationContext(), null,
         notifeeId.hashCode(), style, title, body, urls, autoRotate, textPosition, deadlineNanos)));
   }
+
+  /** RichPush.timer for the Notifee notification {@code notifeeId}, off the JS thread. */
+  @ReactMethod
+  public void timer(
+      String notifeeId, String title, String body, double endsAt, boolean dismissOnExpire,
+      Promise promise) {
+    WORKER.execute(() -> promise.resolve(RichPush.timer(getReactApplicationContext(), null,
+        notifeeId.hashCode(), title, body, (long) endsAt, dismissOnExpire)));
+  }
+
+  /** RichPush.progress for the Notifee notification {@code notifeeId}, off the JS thread. */
+  @ReactMethod
+  public void progress(
+      String notifeeId, String title, String body, double value, double max, boolean indeterminate,
+      Promise promise) {
+    WORKER.execute(() -> promise.resolve(RichPush.progress(getReactApplicationContext(), null,
+        notifeeId.hashCode(), title, body, value, max, indeterminate)));
+  }
 }

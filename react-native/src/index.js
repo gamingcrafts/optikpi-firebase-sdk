@@ -262,6 +262,7 @@ async function draw(data, title, body, imageUrl) {
   const imagesEnd = Date.now() + IMAGE_DEADLINE_MS;
   await notifee.displayNotification(notification);
   await drawRich(notification, data, title, body, imagesEnd);
+  await drawMeter(notification, data, title, body);
   return true;
 }
 
@@ -293,6 +294,36 @@ async function drawRich(notification, data, title, body, imagesEnd) {
     debug(isDrawn ? "rich push drawn" : "rich push left as a banner");
   } catch (error) {
     warn(`rich push not drawn: ${error?.message ?? error}`);
+  }
+}
+
+/**
+ * Posts a timer or progress push again with OptiKPI's countdown or bar (native, Android). Until
+ * then, or when it can't, the push keeps Notifee's chronometer or progress bar.
+ */
+async function drawMeter(notification, data, title, body) {
+  const style = payload.pushStyle(data);
+  const isTimer = style.type === "timer";
+  if (Platform.OS !== "android" || (!isTimer && style.type !== "progress")) return;
+  const rich = NativeModules.OptikpiPushRich;
+  if (!rich?.timer) {
+    debug("timer/progress left as posted: native module not linked (rebuild the app)");
+    return;
+  }
+  try {
+    const isDrawn = isTimer
+      ? await rich.timer(notification.id, title ?? null, body ?? null, style.endsAt, style.dismissOnExpire)
+      : await rich.progress(
+          notification.id,
+          title ?? null,
+          body ?? null,
+          style.progressValue,
+          style.progressMax,
+          style.progressDirection === "indeterminate"
+        );
+    debug(isDrawn ? "timer/progress view drawn" : "timer/progress left as posted");
+  } catch (error) {
+    warn(`timer/progress view not drawn: ${error?.message ?? error}`);
   }
 }
 

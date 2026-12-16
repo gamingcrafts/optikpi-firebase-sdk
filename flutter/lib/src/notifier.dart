@@ -117,6 +117,7 @@ final class PushNotifier {
       await _show(text, config, platform);
       posted = Future.sync(() => onPosted?.call());
       if (imageUrl == null && bannerUrl == null) {
+        await _drawMeter(id, title, body, style);
         await posted;
         return true;
       }
@@ -168,6 +169,7 @@ final class PushNotifier {
       if (!isIos && isRich && await _isActive(id)) {
         await _drawRich(id, title, body, style, bannerUrl, imagesEnd);
       }
+      if (!isIos) await _drawMeter(id, title, body, style);
       return true;
     } finally {
       await posted;
@@ -202,6 +204,34 @@ final class PushNotifier {
       pushLog('rich push left as a banner: no native part (not Android)');
     } catch (error) {
       pushWarn('rich push not drawn: $error');
+    }
+  }
+
+  /// Posts a timer or progress push again with OptiKPI's countdown or bar (native, Android).
+  /// Until then, or when it can't, the push keeps the system countdown or bar.
+  Future<void> _drawMeter(int id, String? title, String? body, PushStyle style) async {
+    final isTimer = style.type == PushStyleType.timer;
+    if (!isTimer && style.type != PushStyleType.progress) return;
+    if (!await _isActive(id)) return;
+    try {
+      await _rich.invokeMethod<bool>(isTimer ? 'timer' : 'progress', {
+        'tag': tag,
+        'id': id,
+        'title': title,
+        'body': body,
+        if (isTimer) ...{
+          'endsAt': style.endsAt,
+          'dismissOnExpire': style.dismissOnExpire,
+        } else ...{
+          'value': style.progressValue,
+          'max': style.progressMax,
+          'indeterminate': style.progressDirection == 'indeterminate',
+        },
+      });
+    } on MissingPluginException {
+      pushLog('timer/progress left as posted: no native part (not Android)');
+    } catch (error) {
+      pushWarn('timer/progress view not drawn: $error');
     }
   }
 

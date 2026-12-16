@@ -13,7 +13,7 @@ Include the module, pinned to a release tag `java-android-v{version}` (see
 
 ```bash
 git submodule add https://github.com/gamingcrafts/optikpi-firebase-sdk.git third_party/optikpi-firebase-sdk
-git -C third_party/optikpi-firebase-sdk checkout java-android-v0.1.0
+git -C third_party/optikpi-firebase-sdk checkout java-android-v0.2.0
 ```
 
 Then:

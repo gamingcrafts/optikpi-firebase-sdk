@@ -121,11 +121,33 @@ final class PushNotifier {
     if (!post(manager, id, builder)) return false;
     onPosted.run();
 
+    addImages(context, manager, id, builder, style, title, body, imageUrl, data);
+    // Timer and progress: the same notification again with OptiKPI's countdown or bar.
+    if (style.type.equals(PushPayload.Style.TIMER) && isActive(context, id)) {
+      RichPush.timer(context, TAG, id, title, body, style.endsAt, style.dismissOnExpire);
+    } else if (style.type.equals(PushPayload.Style.PROGRESS) && isActive(context, id)) {
+      RichPush.progress(context, TAG, id, title, body, style.progressValue, style.progressMax,
+          "indeterminate".equals(style.progressDirection));
+    }
+    return true;
+  }
+
+  /** Adds the picture and banner when they load in time, and draws a carousel or overlay. */
+  private static void addImages(
+      Context context,
+      NotificationManagerCompat manager,
+      int id,
+      NotificationCompat.Builder builder,
+      PushPayload.Style style,
+      @Nullable String title,
+      @Nullable String body,
+      @Nullable String imageUrl,
+      Map<String, String> data) {
     boolean isCarousel = style.type.equals(PushPayload.Style.CAROUSEL);
     boolean isOverlay = style.type.equals(PushPayload.Style.BANNER_OVERLAY);
     // A carousel's first image is its banner until RichPush draws the slides.
     String bannerUrl = PushPayload.bannerUrl(data);
-    if (imageUrl == null && bannerUrl == null) return true;
+    if (imageUrl == null && bannerUrl == null) return;
     // All at once, under one deadline that fits FCM's time limit for handling a message.
     long deadline = System.currentTimeMillis() + IMAGE_DEADLINE_MS;
     long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(IMAGE_DEADLINE_MS);
@@ -134,7 +156,7 @@ final class PushNotifier {
     Bitmap icon = await(iconDownload, deadline);
     Bitmap banner = await(bannerDownload, deadline);
     // A carousel still tries its other slides when the first one didn't load.
-    if (icon == null && banner == null && !isCarousel) return true;
+    if (icon == null && banner == null && !isCarousel) return;
 
     if (icon != null) builder.setLargeIcon(icon);
     if (banner != null) {
@@ -144,7 +166,7 @@ final class PushNotifier {
     // while the images loaded isn't posted again.
     if (style.type.equals(PushPayload.Style.TIMER)) {
       long left = style.endsAt - System.currentTimeMillis();
-      if (left <= 0) return true;
+      if (left <= 0) return;
       if (style.dismissOnExpire) builder.setTimeoutAfter(left);
     }
     // A push the player already tapped or dismissed stays gone; otherwise the update replaces it
@@ -159,12 +181,11 @@ final class PushNotifier {
       RichPush.decorate(context, TAG, id, style.type, title, body, images, style.autoRotate,
           style.textPosition, deadlineNanos);
     }
-    return true;
   }
 
   /**
    * Timer: a countdown in the header, removed at the end unless {@code dismiss_on_expire} is false.
-   * Progress: a progress bar.
+   * Progress: a progress bar. Both until {@link RichPush} draws OptiKPI's own (or if it can't).
    */
   private static void applyStyle(NotificationCompat.Builder builder, PushPayload.Style style, long now) {
     if (style.type.equals(PushPayload.Style.TIMER)) {

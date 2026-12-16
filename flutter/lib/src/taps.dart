@@ -60,3 +60,10 @@ int? buttonIndexOf(String? actionId, String prefix) {
   if (actionId == null || !actionId.startsWith(prefix)) return null;
   return int.tryParse(actionId.substring(prefix.length));
 }
+
+/// Taps already handled while the app runs, by [isFirstTap]'s key.
+final Set<String> _handledTaps = {};
+
+/// True the first time [key] (a notification and button, or an FCM message id) is tapped while
+/// the app runs: the same tap can reach the SDK twice, and must open and report once.
+bool isFirstTap(String key) => _handledTaps.add(key);

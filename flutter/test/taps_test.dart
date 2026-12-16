@@ -86,4 +86,12 @@ void main() {
     expect(buttonIndexOf('other_1', 'optikpi_button_'), isNull);
     expect(buttonIndexOf('optikpi_button_x', 'optikpi_button_'), isNull);
   });
+
+  test('isFirstTap: the same tap counts once', () {
+    expect(isFirstTap('7:optikpi_button_1'), isTrue);
+    expect(isFirstTap('7:optikpi_button_1'), isFalse);
+    expect(isFirstTap('7:null'), isTrue);
+    expect(isFirstTap('fcm:abc'), isTrue);
+    expect(isFirstTap('fcm:abc'), isFalse);
+  });
 }

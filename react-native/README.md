@@ -28,7 +28,7 @@ npm install @react-native-firebase/app @react-native-firebase/messaging @notifee
 ```
 
 To update, replace the folder with the one from the newer tag. (pnpm can install it straight
-from git: `pnpm add "github:gamingcrafts/optikpi-firebase-sdk#react-native-v0.1.1&path:/react-native"`.)
+from git: `pnpm add "github:gamingcrafts/optikpi-firebase-sdk#react-native-v0.2.0&path:/react-native"`.)
 
 Set up React Native Firebase first ([rnfirebase.io](https://rnfirebase.io)).
 

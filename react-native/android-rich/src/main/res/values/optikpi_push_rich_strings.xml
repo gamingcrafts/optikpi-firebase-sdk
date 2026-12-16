@@ -2,4 +2,6 @@
 <resources>
   <string name="optikpi_push_rich_previous">Previous image</string>
   <string name="optikpi_push_rich_next">Next image</string>
+  <string name="optikpi_push_rich_remaining">remaining</string>
+  <string name="optikpi_push_rich_progress">Progress</string>
 </resources>

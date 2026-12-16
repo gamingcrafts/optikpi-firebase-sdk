@@ -9,9 +9,9 @@ behaves the same everywhere.
 | Platform | Folder | Status | Release tag |
 |---|---|---|---|
 | Web (JS) | [`js/`](js/) | Available | `js-v0.1.0` |
-| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0.1.0` |
-| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0.1.0` |
-| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0.1.0` |
+| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0.2.0` |
+| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0.2.0` |
+| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0.2.0` |
 | iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | |
 
 ## What's in the repo
