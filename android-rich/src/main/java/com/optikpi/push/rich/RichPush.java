@@ -35,7 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
@@ -73,10 +74,31 @@ public final class RichPush {
   private static final int PROGRESS_SCALE = 1000;
   private static final ExecutorService DOWNLOADS = Executors.newCachedThreadPool();
   /** Downloads {@link #prefetch} started, by {@link #key}, until {@link #decorate} takes them. */
-  private static final Map<String, List<Future<Bitmap>>> PREFETCHED = new ConcurrentHashMap<>();
+  private static final Map<String, Prefetch> PREFETCHED = new ConcurrentHashMap<>();
   /** Prefetched images nobody took (the push was tapped or dismissed first) are dropped after this. */
   private static final long PREFETCH_KEEP_MS = 60_000;
-  private static final ScheduledExecutorService PREFETCH_EXPIRY = Executors.newSingleThreadScheduledExecutor();
+  private static final ScheduledThreadPoolExecutor PREFETCH_EXPIRY = new ScheduledThreadPoolExecutor(1);
+
+  static {
+    // A cancelled expiry leaves the queue at once, so it no longer holds the downloads' bitmaps.
+    PREFETCH_EXPIRY.setRemoveOnCancelPolicy(true);
+  }
+
+  /** One push's prefetched downloads, and the task that drops them if nobody takes them. */
+  private static final class Prefetch {
+    final List<Future<Bitmap>> downloads;
+    ScheduledFuture<?> expiry;
+
+    Prefetch(List<Future<Bitmap>> downloads) {
+      this.downloads = downloads;
+    }
+
+    /** The downloads, with the expiry stopped: nothing else keeps them (or their bitmaps). */
+    List<Future<Bitmap>> take() {
+      expiry.cancel(false);
+      return downloads;
+    }
+  }
 
   private RichPush() {}
 
@@ -91,21 +113,37 @@ public final class RichPush {
     if (imageUrls == null || imageUrls.isEmpty()) return;
     List<Future<Bitmap>> downloads = new ArrayList<>();
     for (String url : slideUrls(style, imageUrls)) downloads.add(DOWNLOADS.submit(() -> download(url)));
-    String key = key(tag, id);
-    List<Future<Bitmap>> replaced = PREFETCHED.put(key, downloads);
-    if (replaced != null) for (Future<Bitmap> download : replaced) download.cancel(true);
+    String key = prefetchKey(tag, id);
+    Prefetch prefetch = new Prefetch(downloads);
     // A caller that never decorates or discards (an SDK bridge, a crash) doesn't keep the bitmaps.
-    PREFETCH_EXPIRY.schedule(() -> {
-      if (PREFETCHED.remove(key, downloads)) for (Future<Bitmap> download : downloads) download.cancel(true);
+    // Scheduled before the prefetch is visible, so whoever takes it can always stop this.
+    prefetch.expiry = PREFETCH_EXPIRY.schedule(() -> {
+      if (PREFETCHED.remove(key, prefetch)) cancel(prefetch.downloads);
     }, PREFETCH_KEEP_MS, TimeUnit.MILLISECONDS);
+    Prefetch replaced = PREFETCHED.put(key, prefetch);
+    if (replaced != null) cancel(replaced.take());
+  }
+
+  /** Expiry tasks still waiting: what keeps prefetched bitmaps alive besides the map (tests). */
+  static int pendingExpiries() {
+    return PREFETCH_EXPIRY.getQueue().size();
+  }
+
+  /** The prefetch map's key: no file name, so no encoding (and no Android call). */
+  private static String prefetchKey(String tag, int id) {
+    return tag + "\u0000" + id;
+  }
+
+  private static void cancel(List<Future<Bitmap>> downloads) {
+    for (Future<Bitmap> download : downloads) download.cancel(true);
   }
 
   /** The first prefetched image (the carousel's first slide), waiting for it until {@code deadlineNanos}. */
   public static Bitmap prefetchedFirst(String tag, int id, long deadlineNanos) {
-    List<Future<Bitmap>> downloads = PREFETCHED.get(key(tag, id));
-    if (downloads == null || downloads.isEmpty()) return null;
+    Prefetch prefetch = PREFETCHED.get(prefetchKey(tag, id));
+    if (prefetch == null || prefetch.downloads.isEmpty()) return null;
     try {
-      return downloads.get(0).get(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
+      return prefetch.downloads.get(0).get(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
     } catch (Exception error) {
       return null;
     }
@@ -113,8 +151,8 @@ public final class RichPush {
 
   /** Drops what {@link #prefetch} started for a push that won't be decorated. */
   public static void discardPrefetch(String tag, int id) {
-    List<Future<Bitmap>> downloads = PREFETCHED.remove(key(tag, id));
-    if (downloads != null) for (Future<Bitmap> download : downloads) download.cancel(true);
+    Prefetch prefetch = PREFETCHED.remove(prefetchKey(tag, id));
+    if (prefetch != null) cancel(prefetch.take());
   }
 
   private static List<String> slideUrls(String style, List<String> imageUrls) {
@@ -156,12 +194,13 @@ public final class RichPush {
       String textPosition,
       long deadlineNanos) {
     Context app = context.getApplicationContext();
-    List<Future<Bitmap>> prefetched = PREFETCHED.remove(key(tag, id));
+    Prefetch taken = PREFETCHED.remove(prefetchKey(tag, id));
+    List<Future<Bitmap>> prefetched = taken == null ? null : taken.take();
     boolean isCarousel = CAROUSEL.equals(style);
     List<String> urls = slideUrls(style, imageUrls);
     StatusBarNotification posted = isCarousel || BANNER_OVERLAY.equals(style) ? find(app, tag, id) : null;
     if (posted == null) {
-      if (prefetched != null) for (Future<Bitmap> download : prefetched) download.cancel(true);
+      if (prefetched != null) cancel(prefetched);
       return false;
     }
     deleteOldFiles(app);
@@ -172,7 +211,7 @@ public final class RichPush {
 
     List<Future<Bitmap>> downloads = prefetched;
     if (downloads == null || downloads.size() != urls.size()) {
-      if (downloads != null) for (Future<Bitmap> download : downloads) download.cancel(true);
+      if (downloads != null) cancel(downloads);
       downloads = new ArrayList<>();
       for (String url : urls) downloads.add(DOWNLOADS.submit(() -> download(url)));
     }
