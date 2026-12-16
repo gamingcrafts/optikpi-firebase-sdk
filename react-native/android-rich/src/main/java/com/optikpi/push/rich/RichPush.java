@@ -29,7 +29,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -69,8 +71,46 @@ public final class RichPush {
   /** setProgressBar resolution: 2.5 of 4 still draws as 62.5%. */
   private static final int PROGRESS_SCALE = 1000;
   private static final ExecutorService DOWNLOADS = Executors.newCachedThreadPool();
+  /** Downloads {@link #prefetch} started, by {@link #key}, until {@link #decorate} takes them. */
+  private static final Map<String, List<Future<Bitmap>>> PREFETCHED = new ConcurrentHashMap<>();
 
   private RichPush() {}
+
+  /**
+   * Starts downloading a carousel's slides (or an overlay's banner) for the push ({@code tag},
+   * {@code id}) as soon as it arrives, before the push is posted: {@link #decorate} then uses
+   * them. Without it, the slides started only after the icon and banner had loaded, and on a slow
+   * connection the rest of the time budget wasn't enough for them. A later prefetch for the same
+   * push replaces this one.
+   */
+  public static void prefetch(String tag, int id, String style, List<String> imageUrls) {
+    if (imageUrls == null || imageUrls.isEmpty()) return;
+    List<Future<Bitmap>> downloads = new ArrayList<>();
+    for (String url : slideUrls(style, imageUrls)) downloads.add(DOWNLOADS.submit(() -> download(url)));
+    List<Future<Bitmap>> replaced = PREFETCHED.put(key(tag, id), downloads);
+    if (replaced != null) for (Future<Bitmap> download : replaced) download.cancel(true);
+  }
+
+  /** The first prefetched image (the carousel's first slide), waiting for it until {@code deadlineNanos}. */
+  public static Bitmap prefetchedFirst(String tag, int id, long deadlineNanos) {
+    List<Future<Bitmap>> downloads = PREFETCHED.get(key(tag, id));
+    if (downloads == null || downloads.isEmpty()) return null;
+    try {
+      return downloads.get(0).get(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
+    } catch (Exception error) {
+      return null;
+    }
+  }
+
+  /** Drops what {@link #prefetch} started for a push that won't be decorated. */
+  public static void discardPrefetch(String tag, int id) {
+    List<Future<Bitmap>> downloads = PREFETCHED.remove(key(tag, id));
+    if (downloads != null) for (Future<Bitmap> download : downloads) download.cancel(true);
+  }
+
+  private static List<String> slideUrls(String style, List<String> imageUrls) {
+    return imageUrls.subList(0, Math.min(imageUrls.size(), CAROUSEL.equals(style) ? MAX_SLIDES : 1));
+  }
 
   /**
    * Gives the posted notification ({@code tag}, {@code id}) its carousel or overlay view. Blocks
@@ -107,19 +147,26 @@ public final class RichPush {
       String textPosition,
       long deadlineNanos) {
     Context app = context.getApplicationContext();
+    List<Future<Bitmap>> prefetched = PREFETCHED.remove(key(tag, id));
     boolean isCarousel = CAROUSEL.equals(style);
-    if (!isCarousel && !BANNER_OVERLAY.equals(style)) return false;
-    StatusBarNotification posted = find(app, tag, id);
-    if (posted == null) return false;
+    List<String> urls = slideUrls(style, imageUrls);
+    StatusBarNotification posted = isCarousel || BANNER_OVERLAY.equals(style) ? find(app, tag, id) : null;
+    if (posted == null) {
+      if (prefetched != null) for (Future<Bitmap> download : prefetched) download.cancel(true);
+      return false;
+    }
     deleteOldFiles(app);
     // Kept as a file: once drawn, the notification no longer carries it as its large icon.
     Bitmap icon = largeIcon(app, posted.getNotification());
     File iconFile = iconFile(app, tag, id);
     if (icon == null || !savePng(iconFile, icon)) iconFile.delete();
 
-    List<String> urls = imageUrls.subList(0, Math.min(imageUrls.size(), isCarousel ? MAX_SLIDES : 1));
-    List<Future<Bitmap>> downloads = new ArrayList<>();
-    for (String url : urls) downloads.add(DOWNLOADS.submit(() -> download(url)));
+    List<Future<Bitmap>> downloads = prefetched;
+    if (downloads == null || downloads.size() != urls.size()) {
+      if (downloads != null) for (Future<Bitmap> download : downloads) download.cancel(true);
+      downloads = new ArrayList<>();
+      for (String url : urls) downloads.add(DOWNLOADS.submit(() -> download(url)));
+    }
     int count = 0;
     for (Future<Bitmap> download : downloads) {
       Bitmap bitmap;
@@ -132,7 +179,13 @@ public final class RichPush {
       // A slide that didn't load is skipped; the others keep their order.
       if (bitmap != null && save(slideFile(app, tag, id, count), bitmap)) count++;
     }
-    if (count < (isCarousel ? 2 : 1)) return false;
+    if (count < (isCarousel ? 2 : 1)) {
+      // One slide in time: it shows as a plain banner, so the push still has its picture (the
+      // Flutter and React Native SDKs leave a carousel's banner to this).
+      if (count == 1) showBanner(app, tag, id, BitmapFactory.decodeFile(slideFile(app, tag, id, 0).getPath()));
+      deleteFiles(app, tag, id);
+      return false;
+    }
 
     try {
       JSONObject spec = new JSONObject()
@@ -266,6 +319,22 @@ public final class RichPush {
         Math.max(1, Math.round(bitmap.getWidth() * scale)),
         Math.max(1, Math.round(bitmap.getHeight() * scale)), true);
     return scaled.copy(Bitmap.Config.RGB_565, false);
+  }
+
+  /** The posted notification ({@code tag}, {@code id}) again with {@code picture} as its banner. */
+  private static void showBanner(Context context, String tag, int id, Bitmap picture) {
+    StatusBarNotification posted = find(context, tag, id);
+    if (posted == null || picture == null) return;
+    Notification notification = posted.getNotification();
+    CharSequence body = notification.extras.getCharSequence(Notification.EXTRA_TEXT);
+    Notification.Builder builder = Notification.Builder.recoverBuilder(context, notification)
+        .setStyle(new Notification.BigPictureStyle().bigPicture(picture).setSummaryText(body))
+        .setOnlyAlertOnce(true);
+    try {
+      notificationManager(context).notify(tag, id, builder.build());
+    } catch (RuntimeException error) {
+      Log.w(TAG, "banner not shown: " + error);
+    }
   }
 
   /** Posts the notification again on slide {@code index}; false (and cleans up) once it's gone. */
@@ -435,8 +504,10 @@ public final class RichPush {
     HttpURLConnection connection = null;
     try {
       connection = (HttpURLConnection) new URL(url).openConnection();
-      connection.setConnectTimeout(5_000);
-      connection.setReadTimeout(8_000);
+      // The caller's deadline bounds the whole download; on a weak mobile connection opening it
+      // alone can take more than 5 s.
+      connection.setConnectTimeout(10_000);
+      connection.setReadTimeout(10_000);
       if (connection.getResponseCode() / 100 != 2) return null;
       byte[] bytes = readAll(connection.getInputStream());
       if (bytes == null) return null;

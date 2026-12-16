@@ -95,6 +95,13 @@ final class PushNotifier {
     OptikpiPush.Config config = OptikpiPush.config();
     int id = nextId(context);
     String payload = new JSONObject(data).toString();
+    // Carousel slides (or the overlay's banner) start loading now, alongside everything else.
+    String bannerUrl = PushPayload.bannerUrl(data);
+    if (style.type.equals(PushPayload.Style.CAROUSEL)) {
+      RichPush.prefetch(TAG, id, style.type, style.images);
+    } else if (style.type.equals(PushPayload.Style.BANNER_OVERLAY) && bannerUrl != null) {
+      RichPush.prefetch(TAG, id, style.type, Collections.singletonList(bannerUrl));
+    }
 
     NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
         // Not the app icon: Android 8.0 rejects an adaptive launcher icon here.
@@ -118,10 +125,15 @@ final class PushNotifier {
     }
 
     // Post the text first: a slow image host then costs only the images, never the push.
-    if (!post(manager, id, builder)) return false;
+    if (!post(manager, id, builder)) {
+      RichPush.discardPrefetch(TAG, id);
+      return false;
+    }
     onPosted.run();
 
     addImages(context, manager, id, builder, style, title, body, imageUrl, data);
+    // Nothing is left when a carousel or overlay was drawn; otherwise its downloads stop here.
+    RichPush.discardPrefetch(TAG, id);
     // Timer and progress: the same notification again with OptiKPI's countdown or bar.
     if (style.type.equals(PushPayload.Style.TIMER) && isActive(context, id)) {
       RichPush.timer(context, TAG, id, title, body, style.endsAt, style.dismissOnExpire);
@@ -152,9 +164,13 @@ final class PushNotifier {
     long deadline = System.currentTimeMillis() + IMAGE_DEADLINE_MS;
     long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(IMAGE_DEADLINE_MS);
     Future<Bitmap> iconDownload = IMAGE_EXECUTOR.submit(() -> download(imageUrl, MAX_ICON_SIDE));
-    Future<Bitmap> bannerDownload = IMAGE_EXECUTOR.submit(() -> download(bannerUrl, MAX_BANNER_SIDE));
+    // A carousel's or overlay's banner is the first image RichPush is already loading: not twice.
+    boolean isPrefetched = isCarousel || isOverlay;
+    Future<Bitmap> bannerDownload = isPrefetched
+        ? null : IMAGE_EXECUTOR.submit(() -> download(bannerUrl, MAX_BANNER_SIDE));
     Bitmap icon = await(iconDownload, deadline);
-    Bitmap banner = await(bannerDownload, deadline);
+    Bitmap banner = isPrefetched
+        ? RichPush.prefetchedFirst(TAG, id, deadlineNanos) : await(bannerDownload, deadline);
     // A carousel still tries its other slides when the first one didn't load.
     if (icon == null && banner == null && !isCarousel) return;
 

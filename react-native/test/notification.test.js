@@ -113,3 +113,12 @@ test("readNotificationData leaves the app's own Notifee notifications alone", ()
   const remote = { data: { analyticsLabel: "t1", "gcm.message_id": "m1" } };
   assert.equal(readNotificationData(remote, "android"), null);
 });
+
+test("Android: a carousel's or overlay's banner is left to RichPush, not Notifee", () => {
+  const carousel = JSON.stringify({ transition: "manual", images: ["https://x/1.jpg", "https://x/2.jpg"] });
+  assert.deepEqual(build({ carousel }).android.style, { type: 1, text: "Body" });
+  const overlay = build({ bannerImageUrl: "https://x/b.jpg", bannerTextOverlay: "true" });
+  assert.deepEqual(overlay.android.style, { type: 1, text: "Body" });
+  // A plain banner push still has Notifee draw its picture.
+  assert.deepEqual(build({ bannerImageUrl: "https://x/b.jpg" }).android.style, { type: 0, picture: "https://x/b.jpg" });
+});

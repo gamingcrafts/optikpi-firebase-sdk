@@ -5,6 +5,10 @@
 - Android: timer and progress pushes stay in the notification panel on every Android version. On
   some versions the panel couldn't draw their view ("Failed to resolve attribute") and removed the
   push; the progress bar no longer uses a style that needs the phone's theme.
+- Android: carousel slides (and a text-overlay banner) start downloading as soon as the push
+  arrives, and each image is downloaded once. Before, they started only after the icon and banner,
+  so on a slow connection slides were dropped: a carousel showed fewer slides, or one image with no
+  arrows, or none. A single slide that loads in time now shows as the banner.
 
 ## 0.2.0
 

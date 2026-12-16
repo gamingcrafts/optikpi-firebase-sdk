@@ -65,4 +65,12 @@ public final class OptikpiPushRichModule extends ReactContextBaseJavaModule {
     WORKER.execute(() -> promise.resolve(RichPush.progress(getReactApplicationContext(), null,
         notifeeId.hashCode(), title, body, value, max, indeterminate)));
   }
+
+  /** RichPush.prefetch for the Notifee notification {@code notifeeId}: only starts the downloads. */
+  @ReactMethod
+  public void prefetch(String notifeeId, String style, ReadableArray images) {
+    List<String> urls = new ArrayList<>();
+    for (int index = 0; index < images.size(); index++) urls.add(images.getString(index));
+    RichPush.prefetch(null, notifeeId.hashCode(), style, urls);
+  }
 }
