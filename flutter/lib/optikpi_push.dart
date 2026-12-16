@@ -346,6 +346,9 @@ abstract final class OptikpiPush {
       if (_ownsPlugin) _onOtherResponse?.call(response);
       return false;
     }
+    // On a cold start the launching tap arrives twice: flutter_local_notifications passes it
+    // to the callback while it initializes, and again in its launch details.
+    if (!isFirstTap('${response.id}:${response.actionId}')) return true;
     _finishTap(
       handleTap(
         data: data,
@@ -364,6 +367,9 @@ abstract final class OptikpiPush {
   static bool _onSystemTap(RemoteMessage message, {bool isLaunch = false}) {
     final data = PushPayload.fromMessageData(message.data);
     if (!PushPayload.isOptikpiPush(data)) return false;
+    // getInitialMessage and onMessageOpenedApp can both hand out the launching tap.
+    final messageId = message.messageId;
+    if (messageId != null && !isFirstTap('fcm:$messageId')) return true;
     _finishTap(
       handleTap(data: data, config: _config, tracker: _tracker ?? _newTracker(_config)),
       isLaunch: isLaunch,
