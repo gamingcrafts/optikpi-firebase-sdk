@@ -12,13 +12,19 @@ android {
     consumerProguardFiles("consumer-rules.pro")
   }
 
-  // Carousel and banner overlay, shared with the Flutter and React Native SDKs (../../android-rich).
-  sourceSets["main"].java.srcDir("../../android-rich/src/main/java")
-  sourceSets["main"].res.srcDir("../../android-rich/src/main/res")
-
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
+  }
+}
+
+// The shared android-rich sources (carousel, banner overlay, timer, progress), through the
+// typed DSL: AGP 9.3 rejects the old `android { sourceSets["main"] }` accessor with a class
+// cast, and the variant API's res directories don't reach R on AGP 8.
+extensions.configure<com.android.build.api.dsl.LibraryExtension> {
+  sourceSets.getByName("main") {
+    java.srcDir("../../android-rich/src/main/java")
+    res.srcDir("../../android-rich/src/main/res")
   }
 }
 
