@@ -58,6 +58,7 @@ abstract final class OptikpiPush {
   static ValueChanged<NotificationResponse>? _onOtherResponse;
   // The tap that launched the app is handled once, even if init runs again (hot restart aside).
   static bool _isLaunchHandled = false;
+
   /// True while [init] runs: a tap that reaches the plugin's callback then is the one that
   /// launched the app, and opens after the first frame, once the app's router exists.
   static bool _isStarting = false;
