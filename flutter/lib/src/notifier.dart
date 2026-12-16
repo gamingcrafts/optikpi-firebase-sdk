@@ -176,6 +176,8 @@ final class PushNotifier {
       if (!isIos) await _drawMeter(id, title, body, style);
       return true;
     } finally {
+      // Drawn or not (tapped or dismissed while loading), the native side keeps no slide bitmaps.
+      if (isNativeBanner) _discardPrefetch(id);
       await posted;
     }
   }
@@ -194,6 +196,15 @@ final class PushNotifier {
             'images': images,
           })
           .catchError((Object error) => pushLog('slides not prefetched: $error')),
+    );
+  }
+
+  /// Frees what [_prefetch] started; nothing to do once the push was drawn.
+  void _discardPrefetch(int id) {
+    unawaited(
+      _rich
+          .invokeMethod<void>('discardPrefetch', {'tag': tag, 'id': id})
+          .catchError((Object error) => pushLog('prefetch not discarded: $error')),
     );
   }
 

@@ -261,8 +261,13 @@ async function draw(data, title, body, imageUrl) {
   // Android gives a background message about 20 s.
   const imagesEnd = Date.now() + IMAGE_DEADLINE_MS;
   prefetchRich(notification, data);
-  await notifee.displayNotification(notification);
-  await drawRich(notification, data, title, body, imagesEnd);
+  try {
+    await notifee.displayNotification(notification);
+    await drawRich(notification, data, title, body, imagesEnd);
+  } finally {
+    // Drawn or not, the native side keeps no slide bitmaps (decorate already took them if drawn).
+    NativeModules.OptikpiPushRich?.discardPrefetch?.(notification.id);
+  }
   await drawMeter(notification, data, title, body);
   return true;
 }

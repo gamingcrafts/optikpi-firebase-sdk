@@ -35,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
@@ -73,6 +74,9 @@ public final class RichPush {
   private static final ExecutorService DOWNLOADS = Executors.newCachedThreadPool();
   /** Downloads {@link #prefetch} started, by {@link #key}, until {@link #decorate} takes them. */
   private static final Map<String, List<Future<Bitmap>>> PREFETCHED = new ConcurrentHashMap<>();
+  /** Prefetched images nobody took (the push was tapped or dismissed first) are dropped after this. */
+  private static final long PREFETCH_KEEP_MS = 60_000;
+  private static final ScheduledExecutorService PREFETCH_EXPIRY = Executors.newSingleThreadScheduledExecutor();
 
   private RichPush() {}
 
@@ -87,8 +91,13 @@ public final class RichPush {
     if (imageUrls == null || imageUrls.isEmpty()) return;
     List<Future<Bitmap>> downloads = new ArrayList<>();
     for (String url : slideUrls(style, imageUrls)) downloads.add(DOWNLOADS.submit(() -> download(url)));
-    List<Future<Bitmap>> replaced = PREFETCHED.put(key(tag, id), downloads);
+    String key = key(tag, id);
+    List<Future<Bitmap>> replaced = PREFETCHED.put(key, downloads);
     if (replaced != null) for (Future<Bitmap> download : replaced) download.cancel(true);
+    // A caller that never decorates or discards (an SDK bridge, a crash) doesn't keep the bitmaps.
+    PREFETCH_EXPIRY.schedule(() -> {
+      if (PREFETCHED.remove(key, downloads)) for (Future<Bitmap> download : downloads) download.cancel(true);
+    }, PREFETCH_KEEP_MS, TimeUnit.MILLISECONDS);
   }
 
   /** The first prefetched image (the carousel's first slide), waiting for it until {@code deadlineNanos}. */

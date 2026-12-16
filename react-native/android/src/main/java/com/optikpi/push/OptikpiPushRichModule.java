@@ -73,4 +73,10 @@ public final class OptikpiPushRichModule extends ReactContextBaseJavaModule {
     for (int index = 0; index < images.size(); index++) urls.add(images.getString(index));
     RichPush.prefetch(null, notifeeId.hashCode(), style, urls);
   }
+
+  /** RichPush.discardPrefetch for the Notifee notification {@code notifeeId}. */
+  @ReactMethod
+  public void discardPrefetch(String notifeeId) {
+    RichPush.discardPrefetch(null, notifeeId.hashCode());
+  }
 }
