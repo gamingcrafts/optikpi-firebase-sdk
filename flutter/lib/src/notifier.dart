@@ -109,6 +109,12 @@ final class PushNotifier {
     final bannerUrl = PushPayload.bannerUrl(data);
     final isIos = platform == TargetPlatform.iOS;
     final text = PushContent(id: id, data: data, title: title, body: body, style: style);
+    final isRich =
+        style.type == PushStyleType.carousel || style.type == PushStyleType.bannerOverlay;
+    // The slides (or the overlay's banner) start loading natively now; the native side also
+    // shows a single slide as the banner, so it isn't downloaded twice.
+    final isNativeBanner = !isIos && isRich;
+    if (isNativeBanner) _prefetch(id, style, bannerUrl);
 
     // Android reports the impression while the images load, not before: a slow endpoint or a
     // backlog of kept reports must not eat into the time the OS gives a background message.
@@ -131,7 +137,7 @@ final class PushNotifier {
           Future.any([_download(url, maxSide), deadline.then((_) => null)]);
       final (icon, banner) = await (
         isIos ? Future<Uint8List?>.value() : load(imageUrl, maxIconSide),
-        load(bannerUrl ?? (isIos ? imageUrl : null), maxBannerSide),
+        load(isNativeBanner ? null : bannerUrl ?? (isIos ? imageUrl : null), maxBannerSide),
       ).wait;
 
       if (isIos) {
@@ -164,16 +170,42 @@ final class PushNotifier {
           isUpdate: true,
         );
       }
-      final isRich =
-          style.type == PushStyleType.carousel || style.type == PushStyleType.bannerOverlay;
-      if (!isIos && isRich && await _isActive(id)) {
+      if (isNativeBanner && await _isActive(id)) {
         await _drawRich(id, title, body, style, bannerUrl, imagesEnd);
       }
       if (!isIos) await _drawMeter(id, title, body, style);
       return true;
     } finally {
+      // Drawn or not (tapped or dismissed while loading), the native side keeps no slide bitmaps.
+      if (isNativeBanner) _discardPrefetch(id);
       await posted;
     }
+  }
+
+  /// Starts the native downloads of a carousel's slides, or an overlay's banner (Android).
+  void _prefetch(int id, PushStyle style, String? bannerUrl) {
+    final isCarousel = style.type == PushStyleType.carousel;
+    final images = isCarousel ? style.images : [if (bannerUrl != null) bannerUrl];
+    if (images.isEmpty) return;
+    unawaited(
+      _rich
+          .invokeMethod<void>('prefetch', {
+            'tag': tag,
+            'id': id,
+            'style': isCarousel ? 'carousel' : 'bannerOverlay',
+            'images': images,
+          })
+          .catchError((Object error) => pushLog('slides not prefetched: $error')),
+    );
+  }
+
+  /// Frees what [_prefetch] started; nothing to do once the push was drawn.
+  void _discardPrefetch(int id) {
+    unawaited(
+      _rich
+          .invokeMethod<void>('discardPrefetch', {'tag': tag, 'id': id})
+          .catchError((Object error) => pushLog('prefetch not discarded: $error')),
+    );
   }
 
   /// Posts the push again with its carousel or overlay as the expanded view (native, Android).

@@ -260,10 +260,26 @@ async function draw(data, title, body, imageUrl) {
   // One budget for every image (Notifee's banner and the carousel's slides), as in the Java SDK:
   // Android gives a background message about 20 s.
   const imagesEnd = Date.now() + IMAGE_DEADLINE_MS;
-  await notifee.displayNotification(notification);
-  await drawRich(notification, data, title, body, imagesEnd);
+  prefetchRich(notification, data);
+  try {
+    await notifee.displayNotification(notification);
+    await drawRich(notification, data, title, body, imagesEnd);
+  } finally {
+    // Drawn or not, the native side keeps no slide bitmaps (decorate already took them if drawn).
+    NativeModules.OptikpiPushRich?.discardPrefetch?.(notification.id);
+  }
   await drawMeter(notification, data, title, body);
   return true;
+}
+
+/** Starts the native downloads of a carousel's slides, or an overlay's banner (Android). */
+function prefetchRich(notification, data) {
+  const style = payload.pushStyle(data);
+  const isCarousel = style.type === "carousel";
+  if (Platform.OS !== "android" || (!isCarousel && style.type !== "bannerOverlay")) return;
+  const banner = payload.bannerUrl(data);
+  const images = isCarousel ? style.images : banner ? [banner] : [];
+  if (images.length > 0) NativeModules.OptikpiPushRich?.prefetch?.(notification.id, style.type, images);
 }
 
 /**

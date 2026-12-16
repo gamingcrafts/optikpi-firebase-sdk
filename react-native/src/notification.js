@@ -18,7 +18,11 @@ export function buildNotification({ id, data, title, body, imageUrl, config, pla
   if (title == null && body == null) return null;
   const style = payload.pushStyle(data);
   if (style.type === "timer" && style.dismissOnExpire && style.endsAt <= now) return null;
-  const banner = payload.bannerUrl(data);
+  // A carousel's or overlay's banner is drawn natively on Android (RichPush), from the downloads
+  // index.js prefetches: Notifee would download it again before even posting the text.
+  const isNativeBanner =
+    platform === "android" && (style.type === "carousel" || style.type === "bannerOverlay");
+  const banner = isNativeBanner ? null : payload.bannerUrl(data);
   const isTimer = style.type === "timer";
   const isProgress = style.type === "progress";
 

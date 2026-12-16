@@ -21,3 +21,14 @@ test("android-rich copy matches the repo's android-rich", () => {
     assert.ok(readFileSync(join(repo, name)).equals(readFileSync(join(copy, name))), `${name} differs`);
   }
 });
+
+test("android-rich views need no theme attributes (the notification panel may not resolve them)", () => {
+  const res = join(repo, "main/res");
+  for (const path of files(res).filter((path) => path.endsWith(".xml"))) {
+    const xml = readFileSync(path, "utf8");
+    const name = relative(res, path);
+    assert.doesNotMatch(xml, /"\?(android:)?attr\//, `${name} uses a theme attribute`);
+    // Its drawables use ?attr/colorControlActivated and ?attr/progressBarCornerRadius.
+    assert.doesNotMatch(xml, /Widget\.Material\.ProgressBar/, `${name} uses a Material progress bar style`);
+  }
+});

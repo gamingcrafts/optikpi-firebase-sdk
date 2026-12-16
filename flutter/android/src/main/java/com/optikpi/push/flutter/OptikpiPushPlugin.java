@@ -37,6 +37,22 @@ public final class OptikpiPushPlugin implements FlutterPlugin, MethodChannel.Met
 
   @Override
   public void onMethodCall(MethodCall call, MethodChannel.Result result) {
+    if ("discardPrefetch".equals(call.method)) {
+      Integer id = call.argument("id");
+      if (id != null) RichPush.discardPrefetch(call.argument("tag"), id);
+      result.success(null);
+      return;
+    }
+    if ("prefetch".equals(call.method)) {
+      Integer id = call.argument("id");
+      List<String> images = call.argument("images");
+      // Only starts the downloads: quick enough for the main thread.
+      if (id != null && images != null) {
+        RichPush.prefetch(call.argument("tag"), id, call.argument("style"), images);
+      }
+      result.success(null);
+      return;
+    }
     if ("timer".equals(call.method) || "progress".equals(call.method)) {
       meter(call, result);
       return;
