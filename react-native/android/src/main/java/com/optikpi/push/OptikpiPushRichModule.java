@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Draws carousel and banner-overlay pushes ({@link RichPush}) after the JS side posted them with
@@ -36,11 +37,14 @@ public final class OptikpiPushRichModule extends ReactContextBaseJavaModule {
       ReadableArray images,
       boolean autoRotate,
       String textPosition,
+      double timeoutMs,
       Promise promise) {
     List<String> urls = new ArrayList<>();
     for (int index = 0; index < images.size(); index++) urls.add(images.getString(index));
     // Downloads the images: off the JS thread.
+    // The slides get what is left of the JS side's image budget.
+    long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos((long) timeoutMs);
     WORKER.execute(() -> promise.resolve(RichPush.decorate(getReactApplicationContext(), null,
-        notifeeId.hashCode(), style, title, body, urls, autoRotate, textPosition)));
+        notifeeId.hashCode(), style, title, body, urls, autoRotate, textPosition, deadlineNanos)));
   }
 }

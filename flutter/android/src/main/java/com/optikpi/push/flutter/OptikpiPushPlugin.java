@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Draws carousel and banner-overlay pushes ({@link RichPush}) after the Dart side posted them with
@@ -48,11 +49,16 @@ public final class OptikpiPushPlugin implements FlutterPlugin, MethodChannel.Met
     List<String> images = call.argument("images");
     Boolean autoRotate = call.argument("autoRotate");
     String textPosition = call.argument("textPosition");
+    // What is left of the Dart side's image budget: the slides share it with the banner.
+    Number timeoutMs = call.argument("timeoutMs");
     // Downloads the images: off the main thread.
     WORKER.execute(() -> {
-      boolean isDrawn = id != null && RichPush.decorate(context, tag, id, style, title, body,
-          images == null ? Collections.emptyList() : images,
-          Boolean.TRUE.equals(autoRotate), textPosition);
+      List<String> urls = images == null ? Collections.<String>emptyList() : images;
+      boolean isRotating = Boolean.TRUE.equals(autoRotate);
+      boolean isDrawn = id != null && (timeoutMs == null
+          ? RichPush.decorate(context, tag, id, style, title, body, urls, isRotating, textPosition)
+          : RichPush.decorate(context, tag, id, style, title, body, urls, isRotating, textPosition,
+              System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs.longValue())));
       main.post(() -> result.success(isDrawn));
     });
   }

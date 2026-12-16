@@ -232,6 +232,9 @@ async function canShow() {
   }
 }
 
+/** All of a push's images load within this, the carousel's slides included. */
+const IMAGE_DEADLINE_MS = 12000;
+
 async function draw(data, title, body, imageUrl) {
   await ensureChannel();
   // Nothing posted means no impression either.
@@ -254,8 +257,11 @@ async function draw(data, title, body, imageUrl) {
     debug("push not shown: no text, or its timer has ended");
     return false;
   }
+  // One budget for every image (Notifee's banner and the carousel's slides), as in the Java SDK:
+  // Android gives a background message about 20 s.
+  const imagesEnd = Date.now() + IMAGE_DEADLINE_MS;
   await notifee.displayNotification(notification);
-  await drawRich(notification, data, title, body);
+  await drawRich(notification, data, title, body, imagesEnd);
   return true;
 }
 
@@ -263,7 +269,7 @@ async function draw(data, title, body, imageUrl) {
  * Posts a carousel or banner-overlay push again with its own expanded view (native, Android).
  * Until then, or when it can't, the push shows its first image as a plain banner.
  */
-async function drawRich(notification, data, title, body) {
+async function drawRich(notification, data, title, body, imagesEnd) {
   const style = payload.pushStyle(data);
   const isCarousel = style.type === "carousel";
   if (Platform.OS !== "android" || (!isCarousel && style.type !== "bannerOverlay")) return;
@@ -281,7 +287,8 @@ async function drawRich(notification, data, title, body) {
       body ?? null,
       isCarousel ? style.images : banner ? [banner] : [],
       style.autoRotate === true,
-      style.textPosition ?? null
+      style.textPosition ?? null,
+      Math.max(0, imagesEnd - Date.now())
     );
     debug(isDrawn ? "rich push drawn" : "rich push left as a banner");
   } catch (error) {

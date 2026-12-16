@@ -122,6 +122,8 @@ final class PushNotifier {
       }
     }
 
+    // One budget for every image, the carousel's slides included, as in the Java SDK.
+    final imagesEnd = _now().add(imageDeadline);
     try {
       final deadline = Future<void>.delayed(imageDeadline);
       Future<Uint8List?> load(String? url, int maxSide) =>
@@ -164,7 +166,7 @@ final class PushNotifier {
       final isRich =
           style.type == PushStyleType.carousel || style.type == PushStyleType.bannerOverlay;
       if (!isIos && isRich && await _isActive(id)) {
-        await _drawRich(id, title, body, style, bannerUrl);
+        await _drawRich(id, title, body, style, bannerUrl, imagesEnd);
       }
       return true;
     } finally {
@@ -180,6 +182,7 @@ final class PushNotifier {
     String? body,
     PushStyle style,
     String? bannerUrl,
+    DateTime imagesEnd,
   ) async {
     final isCarousel = style.type == PushStyleType.carousel;
     try {
@@ -192,6 +195,7 @@ final class PushNotifier {
         'images': isCarousel ? style.images : [if (bannerUrl != null) bannerUrl],
         'autoRotate': style.autoRotate ?? false,
         'textPosition': style.textPosition,
+        'timeoutMs': max(0, imagesEnd.difference(_now()).inMilliseconds),
       });
       pushLog(isDrawn == true ? 'rich push drawn' : 'rich push left as a banner');
     } on MissingPluginException {

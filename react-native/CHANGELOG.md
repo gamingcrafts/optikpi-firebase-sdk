@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Android: a carousel's slides share a 12 s image budget with the banner, so drawing a push
+  stays within the time Android gives a background message.
+
 ## 0.1.0
 
 First release, on the same payload contract and fixtures as the web, Java Android and Flutter
