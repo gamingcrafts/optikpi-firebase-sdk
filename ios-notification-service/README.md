@@ -18,7 +18,21 @@ target. iOS can't add per-push buttons; buttons need categories registered ahead
 
 1. In Xcode: **File → New → Target → Notification Service Extension**, named e.g.
    `OptikpiNotificationService`, iOS 15 or later. Don't activate its scheme.
-2. Replace the generated `NotificationService.swift` with [this one](NotificationService.swift).
+2. Add the SDK as a Swift package to the extension target: **File → Add Package Dependencies…**,
+   `https://github.com/gamingcrafts/optikpi-firebase-sdk.git`, rule **Branch**
+   `ios-extension-v0` (the channel, which moves to every 0.x release and never breaks your code;
+   see [Releases](../README.md#releases)), product `OptikpiNotificationService`, added to the
+   extension target only. Then make the generated `NotificationService.swift` just:
+
+   ```swift
+   import OptikpiNotificationService
+
+   class NotificationService: OptikpiNotificationService {}
+   ```
+
+   To take a newer release: **File → Packages → Update to Latest Package Versions**, then build.
+   (Without the package, copying [`NotificationService.swift`](NotificationService.swift) over the
+   generated one still works, but every release means copying it again.)
 3. In the extension's `Info.plist`, add your tracking URL (the same `trackUrl` you pass to
    `OptikpiPush.init`):
 

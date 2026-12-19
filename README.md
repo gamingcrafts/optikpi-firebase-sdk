@@ -6,13 +6,13 @@ behaves the same everywhere.
 
 ## Platforms
 
-| Platform | Folder | Status | Release tag |
-|---|---|---|---|
-| Web (JS) | [`js/`](js/) | Available | `js-v0.1.0` |
-| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0.2.1` |
-| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0.2.1` |
-| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0.2.1` |
-| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | |
+| Platform | Folder | Status | Channel apps pin | Latest release |
+|---|---|---|---|---|
+| Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.1.0` |
+| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.2.1` |
+| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.2.1` |
+| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.2.1` |
+| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | |
 
 ## What's in the repo
 
@@ -32,16 +32,16 @@ behaves the same everywhere.
 
 ### Web
 
-Copy `js/optikpi-push.js` and `js/optikpi-push-sw.js` from the release tag into your site, then:
+`npm install "github:gamingcrafts/optikpi-firebase-sdk#js-v0"` for the page part; the service worker loads from jsDelivr, so new releases reach your site by themselves:
 
 ```js
 // /firebase-messaging-sw.js
-importScripts("/optikpi-push-sw.js");
+importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
 OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track" });
 ```
 
 ```js
-import { initOptikpiPush, listenForNotificationClicks, logoutOptikpiPush } from "./optikpi-push.js";
+import { initOptikpiPush, listenForNotificationClicks, logoutOptikpiPush } from "@optikpi/push-web";
 
 listenForNotificationClicks((url) => router.push(url));        // every page load
 const token = await initOptikpiPush({ firebaseConfig, vapidKey }); // after login: send to your server
@@ -52,7 +52,7 @@ All steps and options are in [`js/README.md`](js/README.md).
 
 ### Java Android
 
-Include the Gradle module under `java-android/library`, pinned to the release tag (for example as a
+Include the Gradle module under `java-android/library`, from the `java-android-v0` channel (for example as a
 git submodule), then:
 
 ```java
@@ -90,15 +90,46 @@ URL with your ingest token. See [`contract/push-payload.md`](contract/push-paylo
 ## Releases
 
 Each SDK is versioned and tagged on its own, as `{platform}-v{version}`: `js-v0.1.0`,
-`java-android-v0.1.0`, `flutter-v0.1.0`, `react-native-v0.1.0`. Apps pin the tag. Every SDK has its own `CHANGELOG.md`
-in its folder.
+`java-android-v0.1.0`, `flutter-v0.1.0`, `react-native-v0.1.0`, `ios-extension-v0.1.0`. Every SDK
+has its own `CHANGELOG.md` in its folder.
+
+### Channels: releases without changes in the customer's app
+
+Apps pin a **channel**, `{platform}-v{major}` (`flutter-v0`, `js-v0`, …), not a tag. Pushing a
+release tag runs the `channels` workflow ([`.github/scripts/move-channel.sh`](.github/scripts/move-channel.sh)),
+which moves that channel to the release when it's the newest of its major; for `js` it also
+clears jsDelivr's copy. So a release costs the customer:
+
+| Platform | To take a release |
+|---|---|
+| Web | Nothing: the service worker loads from jsDelivr. The page part, when it changes: rerun `npm install`, deploy. |
+| Flutter | `flutter pub upgrade optikpi_push`, then a build. |
+| React Native | Rerun the same `npm install "github:…#react-native-v0"`, then a build. |
+| Java Android | `git submodule update --remote`, then a build. |
+| iOS extension | Xcode → File → Packages → Update to Latest Package Versions, then a build. |
+
+The `js` and `react-native` channels hold their package folder at the root (npm can't install a
+folder of a repository); the others hold the whole repository. To set a channel by hand, run the
+`channels` workflow with the tag.
+
+**A channel never breaks the customer's code.** Within a major:
+
+- don't remove or rename anything public (functions, options, `Info.plist` keys, manifest
+  entries), and add no required option or setup step;
+- a new feature is driven by the payload OptiKPI sends, or by an option that defaults to the
+  current behaviour, so it works the moment the app builds with it;
+- a payload change stays backward compatible (below), so older app builds still in players'
+  hands keep working.
+
+A change that needs the customer's code to change goes to the next major (`flutter-v1`), with
+the steps in its `CHANGELOG.md`; apps move channels when they're ready.
 
 A release means: bump the version (`js/package.json`, plus the `SDK_VERSION` / `OPTIKPI_PUSH_VERSION`
 constants in both `js/` scripts; `OptikpiPush.VERSION` for Java Android; `pubspec.yaml` and
 `lib/src/version.dart` for Flutter; `package.json` and `src/version.js` for React Native), add the
 `CHANGELOG.md` entry, merge, then tag the merge commit. The tests check the version matches the
-changelog. Nothing is published to npm, pub.dev or Maven Central: apps take the files or the
-package folder from the tag.
+changelog. Nothing is published to npm, pub.dev or Maven Central: apps install from the
+channel, or pin a tag.
 
 A change to `contract/` affects every SDK. Make it backward compatible (new optional fields, new
 button types), and update the fixtures with it.

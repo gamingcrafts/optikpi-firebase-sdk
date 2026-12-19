@@ -11,37 +11,46 @@ own pushes stay with Firebase and your own `onMessage` handler.
 
 | File | Runs in | |
 |---|---|---|
-| `optikpi-push.js` | the page (ES module, needs the `firebase` npm package) | Permission, service worker, FCM token, foreground pushes, tap navigation, logout. |
+| `optikpi-push.js` (`@optikpi/push-web`) | the page (ES module, needs the `firebase` npm package) | Permission, service worker, FCM token, foreground pushes, tap navigation, logout. |
 | `optikpi-push-sw.js` | the service worker (classic script) | Draws pushes, handles taps and buttons, tracking. |
 
-## Get the files
+## Get the SDK
 
-The SDK isn't on npm. Take both files from a release tag, `js-v{version}` (see
-[`CHANGELOG.md`](CHANGELOG.md)), for example:
+Both files come from the `js-v0` channel, a branch that moves to every 0.x release and never
+breaks your integration (see [Releases](../README.md#releases)). New releases reach your site
+without a change on your side.
 
-```bash
-TAG=js-v0.1.0
-curl -LO https://raw.githubusercontent.com/gamingcrafts/optikpi-firebase-sdk/$TAG/js/optikpi-push.js
-curl -LO https://raw.githubusercontent.com/gamingcrafts/optikpi-firebase-sdk/$TAG/js/optikpi-push-sw.js
-```
+- **`optikpi-push-sw.js`**: nothing to host. Your service worker imports it from jsDelivr (step 1)
+  and the browser takes each release at its next service-worker update check, usually the next
+  page visit.
+- **`optikpi-push.js`**: install the channel with npm. Your bundler (Vite, webpack, Next.js…)
+  resolves its `firebase/app` and `firebase/messaging` imports, so also `npm install firebase`
+  (version 10 or later):
 
-- `optikpi-push.js` goes into your app's source, next to the code that imports it. Your bundler
-  (Vite, webpack, Next.js…) resolves its `firebase/app` and `firebase/messaging` imports:
-  `npm install firebase` (version 10 or later).
-- `optikpi-push-sw.js` goes in your site's root (the folder served at `/`, e.g. `public/`).
+  ```bash
+  npm install "github:gamingcrafts/optikpi-firebase-sdk#js-v0"
+  ```
 
-To update, take both files from the newer tag.
+  To take a newer release of the page part, run the same command again and deploy. Most changes
+  are in the service worker, which updates by itself.
+
+If your Content Security Policy limits scripts, allow `https://cdn.jsdelivr.net` and
+`https://www.gstatic.com` (where the worker loads Firebase from).
+
+To pin one release instead: import the worker from
+`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.1.0/js/optikpi-push-sw.js`
+(a tag holds the whole repository, hence `/js/`) and copy `js/optikpi-push.js` from that tag
+into your source.
 
 ## Integration
 
 You need: your Firebase web config and VAPID key (Firebase console → Project settings → Cloud
 Messaging), and the Firebase project's server key set up in OptiKPI.
 
-**1. Service worker.** With `optikpi-push-sw.js` in your site's root, create
-`/firebase-messaging-sw.js`:
+**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root:
 
 ```js
-importScripts("/optikpi-push-sw.js");
+importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
 OptikpiPushSW.init({
   firebaseConfig: { apiKey: "…", projectId: "…", messagingSenderId: "…", appId: "…" },
   trackUrl: "/api/push/track",               // your server: step 5
@@ -55,7 +64,7 @@ OptikpiPushSW.init({
 **2. After login**, get the token and send it to your server:
 
 ```js
-import { initOptikpiPush } from "./optikpi-push.js";
+import { initOptikpiPush } from "@optikpi/push-web";
 
 const token = await initOptikpiPush({ firebaseConfig, vapidKey });
 await fetch("/api/push-token", { method: "POST", body: JSON.stringify({ token }) });
@@ -70,14 +79,14 @@ shown. It also lets a tapped push navigate an open tab with your router (without
 SDK does a full page load):
 
 ```js
-import { listenForNotificationClicks } from "./optikpi-push.js";
+import { listenForNotificationClicks } from "@optikpi/push-web";
 listenForNotificationClicks((url) => router.push(url));
 ```
 
 **4. On logout**, end the browser's push subscription, and have your server clear the token:
 
 ```js
-import { logoutOptikpiPush } from "./optikpi-push.js";
+import { logoutOptikpiPush } from "@optikpi/push-web";
 await logoutOptikpiPush();
 ```
 
@@ -115,7 +124,7 @@ After `initOptikpiPush` has run once, draw a sample push to check how it looks a
 and buttons go. Nothing is reported:
 
 ```js
-import { showTestPush } from "./optikpi-push.js";
+import { showTestPush } from "@optikpi/push-web";
 await showTestPush({
   data: {
     title: "Welcome bonus",

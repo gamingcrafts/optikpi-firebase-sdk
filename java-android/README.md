@@ -8,13 +8,16 @@ Package `com.optikpi.push`, minSdk 24, Java 17. Needs Firebase in the app
 
 ## Add it
 
-Include the module, pinned to a release tag `java-android-v{version}` (see
-[`CHANGELOG.md`](CHANGELOG.md)), for example as a git submodule:
+Include the module from the `java-android-v0` channel, which moves to every 0.x release and
+never breaks your code (see [Releases](../README.md#releases)), for example as a git submodule:
 
 ```bash
-git submodule add https://github.com/gamingcrafts/optikpi-firebase-sdk.git third_party/optikpi-firebase-sdk
-git -C third_party/optikpi-firebase-sdk checkout java-android-v0.2.1
+git submodule add -b java-android-v0 https://github.com/gamingcrafts/optikpi-firebase-sdk.git third_party/optikpi-firebase-sdk
 ```
+
+To take the newest release: `git submodule update --remote third_party/optikpi-firebase-sdk`,
+commit, build. To pin one release, check out its tag (`java-android-v0.2.1`, see
+[`CHANGELOG.md`](CHANGELOG.md)) instead.
 
 Then:
 
