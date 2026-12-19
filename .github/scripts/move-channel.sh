@@ -24,10 +24,14 @@ export GIT_AUTHOR_NAME=optikpi-release GIT_AUTHOR_EMAIL=release@optikpi.invalid
 export GIT_COMMITTER_NAME=optikpi-release GIT_COMMITTER_EMAIL=release@optikpi.invalid
 
 for attempt in 1 2 3 4 5; do
-  git fetch -q --tags --force "$remote"
+  # The channel first, then the tags. A channel only ever moves to a tag pushed before it moved,
+  # so a move before this read brings its tag into the fetch below, and a move after it fails
+  # the lease. Read the other way round, a run could see a newer channel but older tags, and the
+  # lease would let it take the channel back.
   git update-ref -d "refs/remotes/$remote/$channel" 2>/dev/null || true
   git fetch -q "$remote" "+refs/heads/$channel:refs/remotes/$remote/$channel" 2>/dev/null || true
   current=$(git rev-parse -q --verify "refs/remotes/$remote/$channel^{commit}" || true)
+  git fetch -q --tags --force "$remote"
   latest=$(git tag -l "$channel.*" | grep -E "^$channel\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
 
   case $platform in
