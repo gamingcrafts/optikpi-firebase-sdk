@@ -18,17 +18,19 @@ its issues before a React Native upgrade.
 
 ## Add it
 
-The SDK isn't on npm, and npm can't install a folder of a git repository. Copy the
-`react-native` folder from a release tag, `react-native-v{version}` (see
-[`CHANGELOG.md`](CHANGELOG.md)), into the app, for example as `vendor/optikpi-push`, then:
+From the `react-native-v0` channel, which moves to every 0.x release and never breaks your code
+(see [Releases](../README.md#releases)). The channel holds this package at its root, so npm
+installs it straight from git:
 
 ```bash
-npm install ./vendor/optikpi-push
+npm install "github:gamingcrafts/optikpi-firebase-sdk#react-native-v0"
 npm install @react-native-firebase/app @react-native-firebase/messaging @notifee/react-native @react-native-async-storage/async-storage
 ```
 
-To update, replace the folder with the one from the newer tag. (pnpm can install it straight
-from git: `pnpm add "github:gamingcrafts/optikpi-firebase-sdk#react-native-v0.2.1&path:/react-native"`.)
+The lockfile keeps the release you built with. To take the newest, run the first command again,
+then build. To pin one release, copy the `react-native` folder from its tag
+(`react-native-v0.2.1`, see [`CHANGELOG.md`](CHANGELOG.md)) into the app and
+`npm install ./vendor/optikpi-push`.
 
 Set up React Native Firebase first ([rnfirebase.io](https://rnfirebase.io)).
 

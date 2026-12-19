@@ -78,7 +78,9 @@ export function listenForNotificationClicks(navigate) {
  * host's own flow, such as a login.
  */
 async function registerServiceWorker(path) {
-  const registration = await navigator.serviceWorker.register(path);
+  // "none": update checks fetch the worker's imported scripts past the HTTP cache too, so a
+  // worker that imports the SDK from its channel on jsDelivr picks up a release on the next check.
+  const registration = await navigator.serviceWorker.register(path, { updateViaCache: "none" });
   registration.waiting?.postMessage({ type: "SKIP_WAITING" });
 
   // Wait for this registration, not navigator.serviceWorker.ready: `ready` only resolves for a

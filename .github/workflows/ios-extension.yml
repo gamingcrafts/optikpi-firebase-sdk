@@ -3,9 +3,9 @@ name: ios-extension
 on:
   push:
     branches: [master]
-    paths: ['ios-notification-service/**', '.github/workflows/ios-extension.yml']
+    paths: ['ios-notification-service/**', 'Package.swift', '.github/workflows/ios-extension.yml']
   pull_request:
-    paths: ['ios-notification-service/**', '.github/workflows/ios-extension.yml']
+    paths: ['ios-notification-service/**', 'Package.swift', '.github/workflows/ios-extension.yml']
   workflow_dispatch:
 
 concurrency:
@@ -28,3 +28,5 @@ jobs:
           xcrun --sdk iphoneos swiftc -typecheck
           -target arm64-apple-ios15.0
           ios-notification-service/NotificationService.swift
+      # The same file as the root Swift package, the way apps add it from their channel.
+      - run: xcodebuild -scheme OptikpiPush -destination 'generic/platform=iOS' build -quiet

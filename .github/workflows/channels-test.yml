@@ -1,0 +1,27 @@
+name: channels-test
+
+on:
+  push:
+    branches: [master]
+    paths: ['.github/scripts/**', '.github/workflows/channels*.yml']
+  pull_request:
+    paths: ['.github/scripts/**', '.github/workflows/channels*.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # move-channel.sh against a temporary bare remote, npm installs from its channels included.
+      - run: bash .github/scripts/move-channel.test.sh

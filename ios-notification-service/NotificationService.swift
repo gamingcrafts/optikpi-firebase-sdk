@@ -1,5 +1,6 @@
 // OptiKPI push: iOS Notification Service Extension, shared by the Flutter and React Native SDKs.
-// Copy this file into a Notification Service Extension target (see README.md).
+// Add it as the Swift package at the repo root, or copy this file into the extension target
+// (see README.md).
 //
 // iOS draws a push that arrives while the app is in the background or closed, before any app
 // code runs. This extension is the one place to change it: it adds the banner (or the picture)
@@ -9,7 +10,8 @@
 import Foundation
 import UserNotifications
 
-class NotificationService: UNNotificationServiceExtension {
+/// The extension, open so the app's extension class can be an empty subclass of it.
+open class OptikpiNotificationService: UNNotificationServiceExtension {
   private static let version = "0.1.0"
   /// iOS gives an extension about 30 seconds; the attachment gets most of it.
   private static let imageTimeout: TimeInterval = 20
@@ -18,7 +20,9 @@ class NotificationService: UNNotificationServiceExtension {
   private var contentHandler: ((UNNotificationContent) -> Void)?
   private var content: UNMutableNotificationContent?
 
-  override func didReceive(
+  public override init() { super.init() }
+
+  open override func didReceive(
     _ request: UNNotificationRequest,
     withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
   ) {
@@ -59,7 +63,7 @@ class NotificationService: UNNotificationServiceExtension {
     group.notify(queue: .main) { [weak self] in self?.deliver() }
   }
 
-  override func serviceExtensionTimeWillExpire() {
+  open override func serviceExtensionTimeWillExpire() {
     deliver()
   }
 
@@ -296,3 +300,8 @@ struct OptikpiPushData {
     return url
   }
 }
+
+#if !SWIFT_PACKAGE
+// A copy of this file in the extension target: the class its Info.plist names.
+class NotificationService: OptikpiNotificationService {}
+#endif
