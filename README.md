@@ -124,6 +124,19 @@ folder of a repository); the others hold the whole repository. To set a channel 
 A change that needs the customer's code to change goes to the next major (`flutter-v1`), with
 the steps in its `CHANGELOG.md`; apps move channels when they're ready.
 
+**Taking a release back.** A channel always holds the newest release tag of its major on GitHub,
+so running the workflow with an older tag doesn't move it back. Either:
+
+- release the fix or a revert as the next patch (`js-v0.1.2`): safest, and every channel only
+  moves forward; or, faster,
+- delete the bad tag on GitHub (`git push origin :refs/tags/js-v0.1.1`), then run the
+  `channels` workflow with the previous tag (`js-v0.1.0`). The channel goes back to it; for
+  `js`, jsDelivr's copy is cleared too.
+
+Web sites take a release with no deployment of theirs, so tag a `js` release only from a
+`master` commit whose CI passed. Changes to `move-channel.sh` run
+[`move-channel.test.sh`](.github/scripts/move-channel.test.sh) in CI.
+
 A release means: bump the version (`js/package.json`, plus the `SDK_VERSION` / `OPTIKPI_PUSH_VERSION`
 constants in both `js/` scripts; `OptikpiPush.VERSION` for Java Android; `pubspec.yaml` and
 `lib/src/version.dart` for Flutter; `package.json` and `src/version.js` for React Native), add the

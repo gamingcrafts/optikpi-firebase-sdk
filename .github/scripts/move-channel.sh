@@ -31,8 +31,21 @@ for attempt in 1 2 3 4 5; do
   git update-ref -d "refs/remotes/$remote/$channel" 2>/dev/null || true
   git fetch -q "$remote" "+refs/heads/$channel:refs/remotes/$remote/$channel" 2>/dev/null || true
   current=$(git rev-parse -q --verify "refs/remotes/$remote/$channel^{commit}" || true)
-  git fetch -q --tags --force "$remote"
-  latest=$(git tag -l "$channel.*" | grep -E "^$channel\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
+  # The newest release as the remote lists it, not the local tags: a tag deleted on the remote
+  # (how a bad release is taken back) stays in a checkout, and one made locally was never released.
+  listed=$(git ls-remote --tags --refs "$remote" | awk '{ sub("refs/tags/", "", $2); print $2, $1 }' |
+    grep -E "^$channel\.[0-9]+\.[0-9]+ " | sort -V | tail -1 || true)
+  if [[ -z $listed ]]; then
+    echo "no release of $channel on $remote; nothing to move"
+    exit 0
+  fi
+  latest=${listed% *}
+  git fetch -q --force "$remote" "refs/tags/$latest:refs/tags/$latest"
+  if [[ $(git rev-parse "refs/tags/$latest") != "${listed#* }" ]]; then
+    echo "$latest changed while it was read; retrying ($attempt)"
+    sleep $((attempt * 2))
+    continue
+  fi
 
   case $platform in
     js | react-native)
