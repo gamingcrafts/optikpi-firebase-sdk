@@ -2,3 +2,7 @@ node_modules
 .firebase
 firebase-debug.log
 .env
+# Agent instructions (local only)
+.claude
+CLAUDE.md
+AGENTS.md
