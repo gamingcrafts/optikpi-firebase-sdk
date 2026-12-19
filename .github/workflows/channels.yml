@@ -11,9 +11,8 @@ on:
         description: Release tag to move its channel to, e.g. flutter-v0.2.1
         required: true
 
-concurrency:
-  group: channels
-  cancel-in-progress: false
+# No concurrency group: one would keep a single pending run and cancel the rest, dropping
+# releases tagged together. Each run moves its channel to the newest release, pushing with a lease.
 
 permissions:
   contents: write

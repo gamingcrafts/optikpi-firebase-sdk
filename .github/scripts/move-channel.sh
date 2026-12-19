@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Moves a release tag's channel branch, {platform}-v{major}, to that release. Apps pin the channel,
-# so a release reaches them with no change to their files: they only refresh the dependency.
+# Moves a release tag's channel branch, {platform}-v{major}, to the newest release of that major.
+# Apps pin the channel, so a release reaches them with no change to their files: they only refresh
+# the dependency.
 #
 #   move-channel.sh <tag> [remote]
 #
-# Only a plain release tag (no pre-release suffix) that is the newest of its major moves the
-# channel, so tagging a fix for an older minor never takes the channel back.
+# The tag only names the channel: every run moves it to the newest plain release tag (no
+# pre-release suffix) of the major, read fresh from the remote, and pushes with a lease. So runs
+# for several releases can go in any order or at once, and a fix tagged for an older minor never
+# takes the channel back.
 set -euo pipefail
 
 tag=$1
@@ -17,34 +20,47 @@ if [[ ! $tag =~ ^(js|flutter|react-native|java-android|ios-extension)-v([0-9]+)\
 fi
 platform=${BASH_REMATCH[1]}
 channel=$platform-v${BASH_REMATCH[2]}
+export GIT_AUTHOR_NAME=optikpi-release GIT_AUTHOR_EMAIL=release@optikpi.invalid
+export GIT_COMMITTER_NAME=optikpi-release GIT_COMMITTER_EMAIL=release@optikpi.invalid
 
-latest=$(git tag -l "$channel.*" | grep -E "^$channel\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
-if [[ $tag != "$latest" ]]; then
-  echo "$tag is older than $latest; $channel stays"
-  exit 0
-fi
+for attempt in 1 2 3 4 5; do
+  git fetch -q --tags --force "$remote"
+  git update-ref -d "refs/remotes/$remote/$channel" 2>/dev/null || true
+  git fetch -q "$remote" "+refs/heads/$channel:refs/remotes/$remote/$channel" 2>/dev/null || true
+  current=$(git rev-parse -q --verify "refs/remotes/$remote/$channel^{commit}" || true)
+  latest=$(git tag -l "$channel.*" | grep -E "^$channel\.[0-9]+\.[0-9]+$" | sort -V | tail -1)
 
-case $platform in
-  js | react-native)
-    # npm can't install a folder of a git repository, so these channels hold the package folder
-    # at their root. Each release is a new commit on the channel, so it only moves forward.
-    git fetch -q "$remote" "+refs/heads/$channel:refs/remotes/$remote/$channel" 2>/dev/null || true
-    parent=$(git rev-parse -q --verify "refs/remotes/$remote/$channel^{commit}" || true)
-    tree=$(git rev-parse "$tag^{commit}:$platform")
-    if [[ -n $parent && $(git rev-parse "$parent^{tree}") == "$tree" ]]; then
-      echo "$channel already holds $tag"
-      exit 0
-    fi
-    commit=$(GIT_AUTHOR_NAME=optikpi-release GIT_AUTHOR_EMAIL=release@optikpi.invalid \
-      GIT_COMMITTER_NAME=optikpi-release GIT_COMMITTER_EMAIL=release@optikpi.invalid \
-      git commit-tree "$tree" ${parent:+-p "$parent"} -m "$tag")
-    ;;
-  *)
-    # The whole repository: Flutter and Java build the shared ../../android-rich sources, and the
-    # iOS extension is the root Package.swift.
-    commit=$(git rev-parse "$tag^{commit}")
-    ;;
-esac
+  case $platform in
+    js | react-native)
+      # npm can't install a folder of a git repository, so these channels hold the package
+      # folder at their root. Each release is a new commit on the channel, so it only moves
+      # forward.
+      tree=$(git rev-parse "$latest^{commit}:$platform")
+      if [[ -n $current && $(git rev-parse "$current^{tree}") == "$tree" ]]; then
+        echo "$channel already holds $latest"
+        exit 0
+      fi
+      commit=$(git commit-tree "$tree" ${current:+-p "$current"} -m "$latest")
+      ;;
+    *)
+      # The whole repository: Flutter and Java build the shared ../../android-rich sources, and
+      # the iOS extension is the root Package.swift.
+      commit=$(git rev-parse "$latest^{commit}")
+      if [[ $current == "$commit" ]]; then
+        echo "$channel already holds $latest"
+        exit 0
+      fi
+      ;;
+  esac
 
-git push --force "$remote" "$commit:refs/heads/$channel"
-echo "$channel -> $tag ($commit)"
+  # The lease fails if another run moved the channel since it was read: read again and retry.
+  if git push -q --force-with-lease="refs/heads/$channel:$current" "$remote" "$commit:refs/heads/$channel"; then
+    echo "$channel -> $latest ($commit)"
+    exit 0
+  fi
+  echo "$channel moved meanwhile; retrying ($attempt)"
+  sleep $((attempt * 2))
+done
+
+echo "could not move $channel" >&2
+exit 1
