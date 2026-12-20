@@ -109,8 +109,9 @@ clears jsDelivr's copy. So a release costs the customer:
 | iOS extension | Xcode → File → Packages → Update to Latest Package Versions, then a build. |
 
 The `js` and `react-native` channels hold their package folder at the root (npm can't install a
-folder of a repository); the others hold the whole repository. To set a channel by hand, run the
-`channels` workflow with the tag.
+folder of a repository); the others hold the whole repository. Running the `channels` workflow
+by hand (with any release tag of the major) sets the channel to the newest release of that major;
+to move it back, see *Taking a release back*.
 
 **A channel never breaks the customer's code.** Within a major:
 
@@ -136,6 +137,9 @@ back to the last good release, `js-v0.1.0`, by hand from a clone of this reposit
 
 ```bash
 CHANNEL=js-v0 GOOD=js-v0.1.0     # the channel, and the release it goes back to
+(                                # a subshell: a failed check stops here, not your shell
+set -e
+[[ $GOOD == "${CHANNEL}".* ]] || { echo "$GOOD is not a release of $CHANNEL"; exit 1; }
 git fetch origin --tags --force
 cur=$(git rev-parse "origin/$CHANNEL")
 case $CHANNEL in
@@ -145,6 +149,7 @@ case $CHANNEL in
     new=$(git rev-parse "$GOOD^{commit}") ;;
 esac
 git push --force-with-lease="refs/heads/$CHANNEL:$cur" origin "$new:refs/heads/$CHANNEL"
+)
 
 # js only: clear jsDelivr's copy, so sites get the good release now, not in up to 12 hours.
 for file in optikpi-push-sw.js optikpi-push.js; do
@@ -154,10 +159,11 @@ done
 
 The lease makes the push fail if the channel moved meanwhile: run it again. The bad tag stays, so
 **any later run of the `channels` workflow for that major moves the channel forward to it again**
-(a re-run, or another tag of the same platform). Tag the fix as the next patch straight away; its
+(a re-run, or another release tag of the same major). Tag the fix as the next patch straight away; its
 run moves the channel to the fix. Apps that already built with the bad release get the good one at
-their next update (`flutter pub upgrade`, `npm install`, `git submodule update --remote`); web sites
-at the service worker's next update check.
+their next update, as in the table above (`flutter pub upgrade optikpi_push`, the same
+`npm install "github:…#react-native-v0"` again, `git submodule update --remote`, Xcode's Update to
+Latest Package Versions); web sites at the service worker's next update check.
 
 Changes to `move-channel.sh` run
 [`move-channel.test.sh`](.github/scripts/move-channel.test.sh) in CI.
