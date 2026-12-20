@@ -22,7 +22,7 @@ import notifee, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as payload from "./payload.js";
-import { createTracker, IMPRESSION } from "./tracker.js";
+import { createTracker, IMPRESSION, reportUrl } from "./tracker.js";
 import { isFirstDelivery } from "./seen.js";
 import { buttonIndexOf, handleTap } from "./taps.js";
 import {
@@ -40,6 +40,8 @@ export { VERSION } from "./version.js";
 
 const DEFAULT_CONFIG = Object.freeze({
   trackUrl: null,
+  apiKey: null,
+  baseUrl: null,
   appLinks: {},
   customActionRoutes: {},
   trackingHeaders: {},
@@ -79,6 +81,8 @@ function getTracker() {
  */
 function configure({
   trackUrl = null,
+  apiKey = null,
+  baseUrl = null,
   appLinks = {},
   customActionRoutes = {},
   trackingHeaders = {},
@@ -88,6 +92,8 @@ function configure({
 } = {}) {
   config = Object.freeze({
     trackUrl,
+    apiKey: typeof apiKey === "string" && apiKey.trim() ? apiKey.trim() : null,
+    baseUrl: typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : null,
     appLinks,
     customActionRoutes,
     trackingHeaders,
@@ -99,7 +105,8 @@ function configure({
     setBackgroundMessageHandler(getMessaging(), handleBackgroundMessage);
     notifee.onBackgroundEvent(handleBackgroundEvent);
   }
-  debug(`configure ${VERSION}, trackUrl ${trackUrl}`);
+  // Never the key itself: only whether there is one.
+  debug(`configure ${VERSION}, reports to ${reportUrl(config)}${config.apiKey ? " (with apiKey)" : ""}`);
 }
 
 /**

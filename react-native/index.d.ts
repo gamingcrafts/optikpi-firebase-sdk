@@ -6,8 +6,22 @@ import type { Event, InitialNotification } from "@notifee/react-native";
 export type AppLinks = Record<string, string>;
 
 export interface PushConfig {
-  /** Your endpoint that forwards impression and click reports to OptiKPI. Null sends none. */
+  /**
+   * Your endpoint that forwards impression and click reports to OptiKPI. Null sends none, unless
+   * `apiKey` is set (then reports go to OptiKPI's ingest URL under `baseUrl`).
+   */
   trackUrl?: string | null;
+  /**
+   * OptiKPI SDK key: each report then carries `Authorization: Bearer <apiKey>` (replacing one in
+   * `trackingHeaders`), sent only to the report URL. Never stored with a kept report or logged.
+   * Use a narrowly scoped SDK key, never the brand's webhook key. Default null: nothing changes.
+   */
+  apiKey?: string | null;
+  /**
+   * With an `apiKey` and no `trackUrl`, reports go to `<baseUrl>/apigw/ingest/firebase`.
+   * Default "https://app.optikpi.com".
+   */
+  baseUrl?: string | null;
   /** `app://<name>` button links (deeplink actions) to the path or URL to open. */
   appLinks?: AppLinks;
   /** Custom action name (from a button's `custom` action) to the path or URL to open. */
@@ -100,6 +114,10 @@ export namespace PushPayload {
   const MAX_BUTTONS: number;
   /** Carousel images used at most. */
   const MAX_CAROUSEL_IMAGES: number;
+  /** The highest payload contract version this SDK reads (contract/push-payload.md). */
+  const CONTRACT_VERSION: number;
+  /** False for a push of a contract version this SDK doesn't read: it's drawn as a plain push. */
+  function isKnownContract(data: Record<string, string>): boolean;
   function toStringMap(data: PushData | null | undefined): Record<string, string>;
   function trackingId(data: Record<string, string>): string | null;
   function isOptikpiPush(data: Record<string, string>): boolean;

@@ -119,6 +119,30 @@ rest, which stay yours:
 @Override public void onNewToken(String token) { OptikpiPush.handleNewToken(token); }
 ```
 
+## SDK key (optional)
+
+From OptiKPI you can get an SDK key and give it to the SDK. Every impression and click report then
+carries `Authorization: Bearer <apiKey>`:
+
+```java
+OptikpiPush.init(this, new OptikpiPush.Config.Builder()
+    .apiKey("<your SDK key>")       // reports to OptiKPI; add .trackUrl(...) to keep your endpoint
+    .onOpen((activity, target) -> router.open(activity, target))
+    .build());
+```
+
+- With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
+  straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+- Without `apiKey` nothing changes, and `baseUrl` is ignored.
+- The key goes only to that report URL: a report with the key doesn't follow redirects (a redirect fails it). It is never kept with a report waiting
+  for a resend (a resend reads it from your config) and never logged, also in debug mode.
+- The key replaces an `Authorization` header you add with `trackingHeaders`.
+- **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
+  web page can be read by whoever has it.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
+
 ## Debug and test
 
 - `OptikpiPush.setDebug(true)` logs pushes, taps and reports with the `OptikpiPush` tag.

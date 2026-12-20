@@ -51,7 +51,7 @@ final class PushTracker {
   static Future<?> track(@NonNull Context context, @NonNull Map<String, String> data, @NonNull String status) {
     String trackingId = PushPayload.trackingId(data);
     OptikpiPush.Config config = OptikpiPush.config();
-    if (trackingId == null || config.trackUrl == null) return null;
+    if (trackingId == null || config.reportUrl() == null) return null;
     Context appContext = context.getApplicationContext();
     Map<String, String> fields = reportedFields(data, config.reportFields);
     // Kept now, not when its turn comes: a backlog being flushed ahead of it may outlast the
@@ -77,7 +77,7 @@ final class PushTracker {
     Context appContext = context.getApplicationContext();
     EXECUTOR.submit(() -> forgetOldSent(appContext, System.currentTimeMillis()));
     OptikpiPush.Config config = OptikpiPush.config();
-    if (config.trackUrl == null) return;
+    if (config.reportUrl() == null) return;
     EXECUTOR.submit(() -> sendPending(appContext, config, null));
   }
 
@@ -206,6 +206,21 @@ final class PushTracker {
     }
   }
 
+  /** Opens the report URL; tests replace it to see the request. */
+  interface Opener {
+    @NonNull
+    HttpURLConnection open(@NonNull URL url) throws java.io.IOException;
+  }
+
+  static volatile Opener opener = url -> (HttpURLConnection) url.openConnection();
+
+  private static HttpURLConnection open(OptikpiPush.Config config) throws java.io.IOException {
+    HttpURLConnection connection = opener.open(new URL(config.reportUrl()));
+    // The key goes to the report URL only: a redirect elsewhere fails the report instead.
+    if (config.apiKey != null) connection.setInstanceFollowRedirects(false);
+    return connection;
+  }
+
   /** True on a 2xx answer. */
   private static boolean send(OptikpiPush.Config config, Map<String, String> data,
       Map<String, String> fields, String trackingId, String status) {
@@ -215,7 +230,7 @@ final class PushTracker {
           .put("trackingId", trackingId)
           .put("status", status)
           .put("platform", "android");
-      connection = (HttpURLConnection) new URL(config.trackUrl).openConnection();
+      connection = open(config);
       connection.setRequestMethod("POST");
       connection.setConnectTimeout(TIMEOUT_MS);
       connection.setReadTimeout(TIMEOUT_MS);
@@ -227,6 +242,8 @@ final class PushTracker {
           connection.setRequestProperty(header.getKey(), header.getValue());
         }
       }
+      // After trackingHeaders: the SDK key replaces an Authorization header of the app's.
+      if (config.apiKey != null) connection.setRequestProperty("Authorization", "Bearer " + config.apiKey);
       try (OutputStream out = connection.getOutputStream()) {
         out.write(body.toString().getBytes(StandardCharsets.UTF_8));
       }

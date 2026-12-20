@@ -55,7 +55,7 @@ final class PushTracker {
   /// Sends a report for [data]; the future completes once it's sent or kept for later.
   Future<void> track(Map<String, String> data, String status) {
     final trackingId = PushPayload.trackingId(data);
-    if (trackingId == null || config.trackUrl == null) return Future.value();
+    if (trackingId == null || config.reportUrl == null) return Future.value();
     final key = '${status}_$trackingId';
     // The new report first (the OS may end a background isolate soon). When it gets through,
     // the kept ones follow; while the endpoint is down they wait, rather than each new report
@@ -84,7 +84,7 @@ final class PushTracker {
   /// Sends the reports kept after a failure, and forgets sent reports older than [sentKeep].
   Future<void> flush() {
     final forget = _enqueue(_forgetOldSent);
-    if (config.trackUrl == null) return forget;
+    if (config.reportUrl == null) return forget;
     return _enqueue(() => _sendPending());
   }
 
@@ -196,25 +196,37 @@ final class PushTracker {
     }
   }
 
+  /// The report's headers: the SDK version, the app's `trackingHeaders`, and with an `apiKey`
+  /// `Authorization: Bearer <apiKey>`, which replaces an Authorization header of the app's.
+  static Map<String, String> reportHeaders(PushConfig config) {
+    final headers = {
+      'Content-Type': 'application/json',
+      'x-sdk-version': 'optikpi_push-flutter/$optikpiPushVersion',
+      ...config.trackingHeaders,
+    };
+    final key = config.apiKey?.trim() ?? '';
+    if (key.isNotEmpty) {
+      headers.removeWhere((name, _) => name.toLowerCase() == 'authorization');
+      headers['Authorization'] = 'Bearer $key';
+    }
+    return headers;
+  }
+
   /// True on a 2xx answer.
   Future<bool> _send(String trackingId, String status, Map<String, String> fields) async {
     try {
-      final response = await _client
-          .post(
-            Uri.parse(config.trackUrl!),
-            headers: {
-              'Content-Type': 'application/json',
-              'x-sdk-version': 'optikpi_push-flutter/$optikpiPushVersion',
-              ...config.trackingHeaders,
-            },
-            body: jsonEncode({
-              ...fields,
-              'trackingId': trackingId,
-              'status': status,
-              'platform': platform,
-            }),
-          )
-          .timeout(timeout);
+      final hasKey = config.apiKey?.trim().isNotEmpty ?? false;
+      final request = http.Request('POST', Uri.parse(config.reportUrl!))
+        ..headers.addAll(reportHeaders(config))
+        // The key goes to the report URL only: a redirect elsewhere fails the report instead.
+        ..followRedirects = !hasKey
+        ..body = jsonEncode({
+          ...fields,
+          'trackingId': trackingId,
+          'status': status,
+          'platform': platform,
+        });
+      final response = await _client.send(request).then(http.Response.fromStream).timeout(timeout);
       if (response.statusCode >= 200 && response.statusCode < 300) return true;
       pushWarn('$status tracking failed: HTTP ${response.statusCode}');
     } on Object catch (error) {

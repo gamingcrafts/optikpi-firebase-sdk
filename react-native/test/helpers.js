@@ -42,7 +42,10 @@ export function fakeServer() {
     status: 200,
     reports: [],
     headers: [],
+    /** Every request's URL and options, also the ones that failed. */
+    requests: [],
     fetch: async (url, init) => {
+      server.requests.push({ url, init });
       if (server.error) throw server.error;
       server.reports.push(JSON.parse(init.body));
       server.headers.push(init.headers);

@@ -16,9 +16,15 @@ final class FakeTrackServer {
   final List<Map<String, dynamic>> reports = [];
   final List<Map<String, String>> headers = [];
 
+  /// Each request's URL and whether it follows redirects.
+  final List<Uri> urls = [];
+  final List<bool> followsRedirects = [];
+
   late final http.Client client = MockClient((request) async {
     reports.add(jsonDecode(request.body) as Map<String, dynamic>);
     headers.add(request.headers);
+    urls.add(request.url);
+    followsRedirects.add(request.followRedirects);
     return http.Response('', status);
   });
 

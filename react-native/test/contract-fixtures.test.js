@@ -67,3 +67,10 @@ test("contract: progress text", () => {
     assert.equal(payload.progressText(value, max), expected, `${value} of ${max}`);
   }
 });
+
+test("contract: contract version", () => {
+  for (const { data, expected } of cases.contractVersion) {
+    assert.equal(payload.isKnownContract(data), expected, JSON.stringify(data));
+  }
+  assert.equal(payload.CONTRACT_VERSION, 1);
+});

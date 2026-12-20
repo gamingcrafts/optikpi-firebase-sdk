@@ -76,6 +76,21 @@ public class PushPayloadTest {
   }
 
   @Test
+  public void aNewerContractVersionIsAPlainPushWithItsTextPictureBannerAndTarget() {
+    Map<String, String> push = data("contractVersion", "2", "analyticsLabel", "t1", "title", "Hi",
+        "body", "Text", "imageUrl", "https://img/i.png", "url", "/games",
+        "carousel", "{\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}");
+    assertEquals(PushPayload.Style.PLAIN, PushPayload.style(push).type);
+    assertNull(PushPayload.bannerUrl(push));
+    assertEquals("Hi", PushPayload.title(push));
+    assertEquals("https://img/i.png", PushPayload.imageUrl(push));
+    assertEquals("/games", PushPayload.tapTarget(push));
+    assertEquals("t1", PushPayload.trackingId(push));
+    push.put("bannerImageUrl", "https://img/b.png");
+    assertEquals("https://img/b.png", PushPayload.bannerUrl(push));
+  }
+
+  @Test
   public void imagesAreDecodedNearTheirDrawnSize() {
     assertEquals(1, PushNotifier.sampleSize(256, 256, 256));
     assertEquals(4, PushNotifier.sampleSize(1200, 800, 256));

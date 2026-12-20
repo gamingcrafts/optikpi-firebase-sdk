@@ -15,7 +15,9 @@
   "use strict";
 
   /** Kept equal to package.json, CHANGELOG.md and the release tag (`js-v…`). */
-  const SDK_VERSION = "0.1.0";
+  const SDK_VERSION = "0.2.0";
+  /** The highest payload contract version this SDK reads (contract/push-payload.md). */
+  const CONTRACT_VERSION = 1;
   const FIREBASE_VERSION = "12.18.0";
   const BUTTON_ACTION_PREFIX = "optikpi_push_button_";
   const BUTTON_TYPES = new Set(["deeplink", "url", "dismiss", "custom"]);
@@ -26,12 +28,18 @@
   const MAX_QUEUED_EVENTS = 100;
   /** A stalled request gives up after this, rather than use up the worker's lifetime. */
   const POST_TIMEOUT_MS = 10000;
+  /** Where reports go with an `apiKey` and no `trackUrl`: `<baseUrl>` + this path. */
+  const DEFAULT_BASE_URL = "https://app.optikpi.com";
+  const INGEST_PATH = "/apigw/ingest/firebase";
   const DB_NAME = "optikpi-push";
   const DB_STORE = "pendingEvents";
 
   const config = {
     debug: false,
     trackUrl: null,
+    // OptiKPI SDK key: sent as `Authorization: Bearer` on reports, never stored or logged.
+    apiKey: null,
+    baseUrl: null,
     defaultPath: "/",
     // `app://<name>` deep links → page path, e.g. { deposit: "/wallet/deposit" }.
     appLinks: {},
@@ -42,8 +50,20 @@
 
   // ---------- Payload reading (pure; exported for tests) ----------
 
+  /**
+   * True when this SDK reads the push's contract version: `contractVersion` absent or blank
+   * (version 1), or a whole number up to CONTRACT_VERSION. Any other push is drawn as a plain
+   * push: no style, carousel or buttons.
+   */
+  function isKnownContract(data) {
+    const text = data?.contractVersion == null ? "" : String(data.contractVersion).trim();
+    if (!text) return true;
+    return /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= CONTRACT_VERSION;
+  }
+
   /** The push's buttons, in order; entries without a label or a known action type are left out. */
   function readPushButtons(data) {
+    if (!isKnownContract(data)) return [];
     let decoded = data?.buttons;
     if (typeof decoded === "string") {
       try {
@@ -221,6 +241,7 @@
 
   /** The first http(s) image of `data.carousel` (`{"transition":…,"images":[…]}`), if any. */
   function firstCarouselImage(data) {
+    if (!isKnownContract(data)) return undefined;
     try {
       const images = JSON.parse(data?.carousel || "{}").images;
       if (!Array.isArray(images)) return undefined;
@@ -287,6 +308,7 @@
   }
 
   function readCarousel(data) {
+    if (!isKnownContract(data)) return { images: [], autoRotate: false };
     try {
       const carousel = JSON.parse(data?.carousel || "{}");
       const images = Array.isArray(carousel.images)
@@ -315,6 +337,7 @@
       autoRotate: null,
       textPosition: null,
     };
+    if (!isKnownContract(data)) return style;
     const notificationType = readLower(data?.notification_type);
     if (notificationType === "timer") {
       const endsAt = readTimerEnd(data?.timer_end_at);
@@ -381,11 +404,23 @@
   // ---------- Tracking ----------
 
   /**
+   * Where reports go: `trackUrl` when set; else, with an `apiKey`, OptiKPI's ingest URL under
+   * `baseUrl` (default https://app.optikpi.com); else nowhere (null).
+   */
+  function reportUrl(options = config) {
+    if (options.trackUrl) return options.trackUrl;
+    if (!options.apiKey) return null;
+    const base = String(options.baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+    return `${base}${INGEST_PATH}`;
+  }
+
+  /**
    * `x-sdk-version` on a same-origin `trackUrl` only. On another origin the JSON body already
    * needs a CORS preflight, so the endpoint must allow POST with `Content-Type`; leaving out the
-   * custom header means it doesn't also have to allow `x-sdk-version`.
+   * custom header means it doesn't also have to allow `x-sdk-version`. With an `apiKey`,
+   * `Authorization: Bearer <apiKey>` (a cross-origin endpoint must then allow `Authorization`).
    */
-  function trackHeaders(trackUrl, origin) {
+  function trackHeaders(trackUrl, origin, apiKey = null) {
     const headers = { "Content-Type": "application/json" };
     try {
       if (new URL(trackUrl, origin).origin === origin) {
@@ -394,15 +429,19 @@
     } catch {
       // Invalid URL: fetch reports it.
     }
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     return headers;
   }
 
   function postEvent(event) {
-    return fetch(config.trackUrl, {
+    const url = reportUrl();
+    return fetch(url, {
       method: "POST",
-      headers: trackHeaders(config.trackUrl, origin()),
+      headers: trackHeaders(url, origin(), config.apiKey),
       body: JSON.stringify({ trackingId: event.trackingId, status: event.status, platform: "web" }),
       signal: AbortSignal.timeout?.(POST_TIMEOUT_MS),
+      // The key goes to the report URL only: a redirect elsewhere fails the report instead.
+      ...(config.apiKey ? { redirect: "error" } : {}),
     }).then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     });
@@ -493,7 +532,7 @@
 
   /** Sends the queued reports once each (no waits: it runs inside another event's lifetime). */
   function flushQueuedEvents() {
-    if (!config.trackUrl) return Promise.resolve();
+    if (!reportUrl()) return Promise.resolve();
     if (flushing) return flushing;
     flushing = withStore("readonly", (store) => store.getAll())
       .then(async (events) => {
@@ -519,7 +558,7 @@
 
   function sendTrackEvent(trackingId, status) {
     const cacheKey = `${status}:${trackingId}`;
-    if (!trackingId || !config.trackUrl || reportedEvents.has(cacheKey)) {
+    if (!trackingId || !reportUrl() || reportedEvents.has(cacheKey)) {
       return Promise.resolve();
     }
     reportedEvents.add(cacheKey);
@@ -740,6 +779,8 @@
     Object.assign(config, {
       debug: Boolean(options.debug),
       trackUrl: options.trackUrl ?? null,
+      apiKey: typeof options.apiKey === "string" && options.apiKey.trim() ? options.apiKey.trim() : null,
+      baseUrl: typeof options.baseUrl === "string" && options.baseUrl.trim() ? options.baseUrl.trim() : null,
       defaultPath: options.defaultPath ?? "/",
       appLinks: options.appLinks ?? {},
       customActionRoutes: options.customActionRoutes ?? {},
@@ -771,11 +812,13 @@
         event.waitUntil(showPush(event.data.payload, { isTest: true }));
       }
     });
-    debugLog(`service worker SDK ${SDK_VERSION} ready; trackUrl:`, config.trackUrl);
+    // Never the key itself: only whether there is one.
+    debugLog(`service worker SDK ${SDK_VERSION} ready; reports to:`, reportUrl(), config.apiKey ? "(with apiKey)" : "");
   }
 
   const api = {
     init,
+    isKnownContract,
     readPushButtons,
     pushButtonTarget,
     resolveNotificationUrl,
@@ -792,7 +835,9 @@
     tapDetails,
     isFullyDrawnByFirebase,
     trackHeaders,
+    reportUrl,
     version: SDK_VERSION,
+    contractVersion: CONTRACT_VERSION,
   };
   root.OptikpiPushSW = api;
   if (typeof module !== "undefined") module.exports = api;

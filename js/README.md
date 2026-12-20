@@ -98,7 +98,8 @@ The next `initOptikpiPush` (at the next login) returns a token to send again.
 | Where | Option | |
 |---|---|---|
 | `OptikpiPushSW.init` | `firebaseConfig` | Required. Your Firebase web config. |
-| | `trackUrl` | Your tracking endpoint. Without it nothing is reported. |
+| | `trackUrl` | Your tracking endpoint. Without it (and without `apiKey`) nothing is reported. |
+| | `apiKey`, `baseUrl` | Optional SDK key for reports, see [SDK key](#sdk-key-optional). |
 | | `defaultPath` | Where a push without a link opens. Default `/`. |
 | | `appLinks`, `customActionRoutes` | Button targets, see [`../contract/push-payload.md`](../contract/push-payload.md#buttons). |
 | | `debug` | Logs pushes, taps and reports with the `[OptikpiPush]` prefix. |
@@ -107,7 +108,32 @@ The next `initOptikpiPush` (at the next login) returns a token to send again.
 | | `serviceWorkerPath` | Default `/firebase-messaging-sw.js`. Pass the same to `logoutOptikpiPush` and `showTestPush`. |
 
 Reports to a `trackUrl` on your site's own origin carry `x-sdk-version: optikpi_push-web/{version}`.
-A `trackUrl` on another origin gets no extra header, so no CORS preflight is needed.
+A `trackUrl` on another origin gets no extra header, so its CORS answer only has to allow `POST` with
+`Content-Type` (a JSON body always needs a preflight cross-origin).
+
+## SDK key (optional)
+
+From OptiKPI you can get an SDK key and give it to the SDK. Every impression and click report then
+carries `Authorization: Bearer <apiKey>`:
+
+```js
+OptikpiPushSW.init({ firebaseConfig, apiKey: "<your SDK key>" });             // reports to OptiKPI
+OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey }); // to your endpoint
+```
+
+- With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
+  straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+- Without `apiKey` nothing changes, and `baseUrl` is ignored.
+- The key goes only to that report URL: a redirect fails the report instead of following it. It is never kept with a report waiting
+  for a resend (a resend reads it from your config) and never logged, also in debug mode.
+- Only the service worker takes the key: the page part sends no reports. A report URL on another
+  origin (OptiKPI's, or yours) must allow the `Authorization` header in its CORS answer;
+  `x-sdk-version` is still sent to a same-origin `trackUrl` only.
+- **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
+  web page can be read by whoever has it.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
 
 ## Try it without OptiKPI
 

@@ -78,3 +78,10 @@ test("contract: progress text", () => {
     assert.equal(sw.progressText(value, max), expected, `${value}/${max}`);
   }
 });
+
+test("contract: contract version", () => {
+  for (const { data, expected } of cases.contractVersion) {
+    assert.equal(sw.isKnownContract(data), expected, JSON.stringify(data));
+  }
+  assert.equal(sw.contractVersion, 1);
+});

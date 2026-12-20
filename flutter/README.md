@@ -178,6 +178,31 @@ the app after adding or updating the SDK. The timer counts down in the header an
 is removed at the end, unless `dismiss_on_expire` is `false`; a timer push that arrives after its
 end isn't shown. Images over 5 MB are dropped as soon as the download passes that size.
 
+## SDK key (optional)
+
+From OptiKPI you can get an SDK key and give it to the SDK. Every impression and click report then
+carries `Authorization: Bearer <apiKey>`:
+
+```dart
+await OptikpiPush.init(
+  apiKey: '<your SDK key>', // reports to OptiKPI; add trackUrl: to keep your endpoint
+  onOpen: (target) => router.go(target),
+);
+```
+
+- With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
+  straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+- Without `apiKey` nothing changes, and `baseUrl` is ignored.
+- The key goes only to that report URL: a report with the key doesn't follow redirects (a redirect fails it). It is never kept with a report waiting
+  for a resend (a resend reads it from your config) and never logged, also in debug mode.
+- The key replaces an `Authorization` header in `trackingHeaders`. Like the rest of `init`'s
+  config, it is saved in the app's preferences so a push handled in the background can report.
+- **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
+  web page can be read by whoever has it.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
+
 ## Debug and test
 
 - `OptikpiPush.debug = true` logs pushes, taps and reports with the `[OptikpiPush]` prefix.

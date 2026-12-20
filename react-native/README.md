@@ -132,6 +132,29 @@ is removed at the end, unless `dismiss_on_expire` is `false`; a timer push that 
 end isn't shown. A progress push shows
 a progress bar.
 
+## SDK key (optional)
+
+From OptiKPI you can get an SDK key and give it to the SDK. Every impression and click report then
+carries `Authorization: Bearer <apiKey>`:
+
+```js
+OptikpiPush.configure({
+  apiKey: "<your SDK key>", // reports to OptiKPI; add trackUrl to keep your endpoint
+});
+```
+
+- With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
+  straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+- Without `apiKey` nothing changes, and `baseUrl` is ignored.
+- The key goes only to that report URL: the SDK asks `fetch` not to follow redirects, but React Native's `fetch` doesn't support that, so make sure the report URL doesn't redirect. (On Android, OkHttp drops `Authorization` when a redirect goes to another host.) It is never kept with a report waiting
+  for a resend (a resend reads it from your config) and never logged, also in debug mode.
+- The key replaces an `Authorization` header in `trackingHeaders`.
+- **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
+  web page can be read by whoever has it.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
+
 ## Debug and test
 
 - `OptikpiPush.debug = true` logs pushes, taps and reports with the `[OptikpiPush]` prefix.

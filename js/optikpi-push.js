@@ -13,7 +13,7 @@ import { getApps, initializeApp } from "firebase/app";
 import { deleteToken, getMessaging, getToken, isSupported } from "firebase/messaging";
 
 /** Kept equal to optikpi-push-sw.js, package.json, CHANGELOG.md and the release tag (`js-v…`). */
-export const OPTIKPI_PUSH_VERSION = "0.1.0";
+export const OPTIKPI_PUSH_VERSION = "0.2.0";
 const FIREBASE_APP_NAME = "optikpi-push";
 const DEFAULT_SERVICE_WORKER_PATH = "/firebase-messaging-sw.js";
 let setUpPromise = null;

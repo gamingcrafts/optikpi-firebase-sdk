@@ -9,6 +9,9 @@ abstract final class PushPayload {
   /// At most this many carousel images are used.
   static const int maxCarouselImages = 5;
 
+  /// The highest payload contract version this SDK reads (contract/push-payload.md).
+  static const int contractVersion = 1;
+
   static const Set<String> _progressDirections = {
     'increment',
     'decrement',
@@ -85,9 +88,20 @@ abstract final class PushPayload {
     return urls;
   }
 
+  /// True when this SDK reads the push's contract version: `contractVersion` absent or blank
+  /// (version 1), or a whole number up to [contractVersion]. Any other push is drawn as a plain
+  /// push: no style, carousel or buttons.
+  static bool isKnownContract(Map<String, String>? data) {
+    final version = read(data, 'contractVersion');
+    if (version == null) return true;
+    if (!_digits.hasMatch(version) || version.length > 9) return false;
+    final number = int.parse(version);
+    return number >= 1 && number <= contractVersion;
+  }
+
   static Map<String, dynamic>? _carousel(Map<String, String>? data) {
     final raw = read(data, 'carousel');
-    if (raw == null) return null;
+    if (raw == null || !isKnownContract(data)) return null;
     try {
       final decoded = jsonDecode(raw);
       return decoded is Map<String, dynamic> ? decoded : null;
@@ -100,6 +114,7 @@ abstract final class PushPayload {
   /// the picture styles, and a carousel wins over a banner overlay. A style whose fields are
   /// missing or unusable is [PushStyleType.plain].
   static PushStyle style(Map<String, String>? data) {
+    if (!isKnownContract(data)) return PushStyle.plain;
     switch (read(data, 'notification_type')?.toLowerCase()) {
       case 'timer':
         final endsAt = timerEnd(read(data, 'timer_end_at'));
@@ -247,7 +262,7 @@ abstract final class PushPayload {
   /// type are left out.
   static List<PushButton> buttons(Map<String, String>? data) {
     final raw = read(data, 'buttons');
-    if (raw == null) return const [];
+    if (raw == null || !isKnownContract(data)) return const [];
     Object? items;
     try {
       items = jsonDecode(raw);
