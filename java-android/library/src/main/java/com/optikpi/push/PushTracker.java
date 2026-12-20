@@ -251,7 +251,9 @@ final class PushTracker {
       if (code >= 200 && code < 300) return true;
       Log.w(OptikpiPush.TAG, status + " tracking failed: HTTP " + code);
     } catch (Exception e) {
-      Log.w(OptikpiPush.TAG, status + " tracking error: " + e.getMessage());
+      // With a key, only the exception's type: a malformed key is quoted in a header error.
+      Log.w(OptikpiPush.TAG, status + " tracking error: "
+          + (config.apiKey != null ? e.getClass().getName() : e.getMessage()));
     } finally {
       if (connection != null) connection.disconnect();
     }

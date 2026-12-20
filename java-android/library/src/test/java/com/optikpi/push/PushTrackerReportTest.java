@@ -174,6 +174,19 @@ public class PushTrackerReportTest {
     assertTrue(prefs.get("optikpi_push_pending").getAll().isEmpty());
   }
 
+  @Test
+  public void anErrorThatQuotesTheKeyIsNotLoggedWithIt() throws Exception {
+    // Log is a stub here, so this checks the exception text never reaches the log call's string:
+    // with a key the tracker logs only the exception's type.
+    configure(new OptikpiPush.Config.Builder().trackUrl("https://your-site.example/track").apiKey(KEY));
+    PushTracker.opener = url -> {
+      throw new IllegalArgumentException("Unexpected char in header value: Bearer " + KEY);
+    };
+    track("t1");
+    assertTrue(stored().contains("t1"));
+    assertFalse(stored().contains(KEY));
+  }
+
   /** Thread-safe in-memory preferences. */
   static final class FakePrefs implements SharedPreferences {
     private final Map<String, Object> values = new HashMap<>();

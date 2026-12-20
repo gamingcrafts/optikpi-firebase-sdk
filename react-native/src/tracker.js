@@ -106,14 +106,16 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
         headers: reportHeaders(config),
         body: JSON.stringify({ ...fields, trackingId: id, status, platform }),
         signal: controller?.signal,
-        // The key goes to the report URL only. React Native's fetch may not honour this; see
-        // README ("SDK key") for what each platform does on a redirect.
+        // The key goes to the report URL only. React Native's fetch ignores this and follows
+        // redirects, but Android (OkHttp) drops Authorization on a redirect to another host and
+        // iOS (RCTHTTPRequestHandler) sends only cookies with a redirected request.
         ...(config.apiKey ? { redirect: "error" } : {}),
       });
       if (response.ok) return true;
       warn(`${status} tracking failed: HTTP ${response.status}`);
     } catch (error) {
-      warn(`${status} tracking error: ${error?.message ?? error}`);
+      // With a key, only the error's name: a malformed key may be quoted in a header error.
+      warn(`${status} tracking error: ${config.apiKey ? error?.name ?? "Error" : error?.message ?? error}`);
     } finally {
       if (timer) clearTimeout(timer);
     }

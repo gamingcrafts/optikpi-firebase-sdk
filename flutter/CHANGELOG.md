@@ -17,6 +17,9 @@
   version this SDK doesn't know (greater than 1, or not a whole number) is drawn as a plain push:
   its text, picture, banner and tap target, without push style, carousel or buttons. Impression and
   click are reported as before. `PushPayload.contractVersion` is the highest version it reads.
+- iOS: the Notification Service Extension doesn't read `contractVersion` yet. A push iOS draws in
+  the background still gets its version 1 picture and style text there, and the extension reports
+  its impression with its own `Info.plist` settings, without the SDK key.
 
 ## 0.2.1
 

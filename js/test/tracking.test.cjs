@@ -90,7 +90,8 @@ function startWorker(options, responses = []) {
       initializeApp() {},
       messaging: () => ({ onBackgroundMessage: (handler) => (onBackgroundMessage = handler) }),
     },
-    fetch: async (url, init) => {
+    fetch: async (url, init) => context.fetchImpl(url, init),
+    fetchImpl: async (url, init) => {
       calls.push({ url, init });
       const answer = responses.shift() ?? 200;
       if (answer === "throw") throw new Error("network down");
@@ -102,7 +103,8 @@ function startWorker(options, responses = []) {
   const push = (trackingId) =>
     onBackgroundMessage({ messageId: `m-${trackingId}`, data: { analyticsLabel: trackingId, title: "Hi" } });
   const stored = () => JSON.stringify([...(indexedDB.stores.get("optikpi-push")?.values() ?? [])]);
-  return { calls, logs, push, stored, sw: context.OptikpiPushSW };
+  const setFetch = (impl) => (context.fetchImpl = impl);
+  return { calls, logs, push, stored, setFetch, sw: context.OptikpiPushSW };
 }
 
 test("without apiKey a report has no Authorization header and follows redirects as before", async () => {
@@ -182,5 +184,16 @@ test("the key is never logged, also in debug mode", async () => {
   await worker.push("t1");
   await worker.push("t2");
   assert.ok(worker.logs.length > 0);
+  assert.equal(worker.logs.some((line) => line.includes(KEY)), false, worker.logs.join("\n"));
+});
+
+test("an error that quotes the key (a malformed key) isn't logged with it", async () => {
+  const worker = startWorker({ trackUrl: "/api/push/track", apiKey: KEY });
+  // fetch rejects a header value it can't send, quoting it.
+  worker.setFetch(async () => {
+    throw new TypeError(`Invalid header value: "Bearer ${KEY}"`);
+  });
+  await worker.push("t1");
+  assert.ok(worker.logs.some((line) => line.includes("TypeError")), worker.logs.join("\n"));
   assert.equal(worker.logs.some((line) => line.includes(KEY)), false, worker.logs.join("\n"));
 });

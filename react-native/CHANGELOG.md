@@ -5,7 +5,7 @@
 - Optional `apiKey` and `baseUrl` in `OptikpiPush.configure`. With an `apiKey`, every impression and click report
   carries `Authorization: Bearer <apiKey>` and goes to `trackUrl` (as before) or, without one, to
   OptiKPI's ingest URL `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
-  `https://app.optikpi.com`). The key is sent only to that URL (asks fetch not to follow redirects; see the README for what each platform does), is never kept with a
+  `https://app.optikpi.com`). The key is sent only to that URL (on a redirect to another host neither Android nor iOS carries it), is never kept with a
   report waiting for a resend (a resend reads it from the config), and is never logged, also with
   debug on. Without `apiKey` nothing changes. Use a narrowly scoped SDK key, never the brand's
   `webhook` key; OptiKPI's Firebase ingest route doesn't check the key yet.
@@ -15,6 +15,9 @@
   version this SDK doesn't know (greater than 1, or not a whole number) is drawn as a plain push:
   its text, picture, banner and tap target, without push style, carousel or buttons. Impression and
   click are reported as before. `PushPayload.CONTRACT_VERSION` is the highest version it reads.
+- iOS: the Notification Service Extension doesn't read `contractVersion` yet. A push iOS draws in
+  the background still gets its version 1 picture and style text there, and the extension reports
+  its impression with its own `Info.plist` settings, without the SDK key.
 
 ## 0.2.1
 

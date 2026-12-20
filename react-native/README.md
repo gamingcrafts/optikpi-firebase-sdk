@@ -147,9 +147,14 @@ OptikpiPush.configure({
   straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
   `https://app.optikpi.com`), so you need no tracking endpoint of your own.
 - Without `apiKey` nothing changes, and `baseUrl` is ignored.
-- The key goes only to that report URL: the SDK asks `fetch` not to follow redirects, but React Native's `fetch` doesn't support that, so make sure the report URL doesn't redirect. (On Android, OkHttp drops `Authorization` when a redirect goes to another host.) It is never kept with a report waiting
+- The key goes only to that report URL: React Native's `fetch` always follows redirects, but doesn't carry the key to another host: on Android (OkHttp) a redirect to another host drops `Authorization`, and on iOS React Native sends only cookies with a redirected request. Still, point the SDK at a URL that doesn't redirect. It is never kept with a report waiting
   for a resend (a resend reads it from your config) and never logged, also in debug mode.
 - The key replaces an `Authorization` header in `trackingHeaders`.
+- **iOS: the Notification Service Extension doesn't take the key yet.** It reports the impression
+  of a push iOS draws in the background itself, to `OptikpiPushTrackUrl` in its `Info.plist` with
+  the headers in `OptikpiPushTrackHeaders`. With only `apiKey` set (no `trackUrl`), set those two
+  to the report URL and `Authorization: Bearer <apiKey>`, or those impressions aren't reported.
+  Taps are reported by the SDK with the key.
 - **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
   web page can be read by whoever has it.
 - **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it

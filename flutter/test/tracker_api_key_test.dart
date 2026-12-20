@@ -1,6 +1,7 @@
 // The optional SDK key (apiKey) and baseUrl: contract/push-payload.md, "SDK key".
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:optikpi_push/src/config.dart';
 import 'package:optikpi_push/src/log.dart';
 import 'package:optikpi_push/src/tracker.dart';
@@ -108,6 +109,26 @@ void main() {
       debugPrint = saved;
     }
     expect(lines, isNotEmpty);
+    expect(lines.where((line) => line.contains(key)), isEmpty);
+  });
+
+  test("an error that quotes the key (a malformed key) isn't logged with it", () async {
+    final lines = <String>[];
+    final saved = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) => lines.add('$message');
+    try {
+      final failing = MockClient(
+        (_) async => throw FormatException('Invalid HTTP header field value: "Bearer $key"'),
+      );
+      await PushTracker(
+        config: const PushConfig(trackUrl: 'https://op.example/track', apiKey: key),
+        platform: 'android',
+        client: failing,
+      ).track({'analyticsLabel': 't1'}, PushTracker.impression);
+    } finally {
+      debugPrint = saved;
+    }
+    expect(lines.where((line) => line.contains('FormatException')), isNotEmpty);
     expect(lines.where((line) => line.contains(key)), isEmpty);
   });
 

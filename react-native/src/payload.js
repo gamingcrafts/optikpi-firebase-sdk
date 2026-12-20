@@ -110,7 +110,8 @@ export function firstCarouselImage(data) {
 export function isKnownContract(data) {
   const version = read(data, "contractVersion");
   if (version == null) return true;
-  return DIGITS.test(version) && Number(version) >= 1 && Number(version) <= CONTRACT_VERSION;
+  if (!DIGITS.test(version) || version.length > 9) return false;
+  return Number(version) >= 1 && Number(version) <= CONTRACT_VERSION;
 }
 
 function carousel(data) {

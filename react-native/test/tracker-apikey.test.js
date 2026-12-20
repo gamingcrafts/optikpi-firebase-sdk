@@ -96,3 +96,24 @@ test("the key is never logged, also in debug mode", async () => {
   assert.ok(lines.length > 0);
   assert.equal(lines.some((line) => line.includes(KEY)), false, lines.join("\n"));
 });
+
+test("an error that quotes the key (a malformed key) isn't logged with it", async () => {
+  const lines = [];
+  const saved = console.warn;
+  console.warn = (...args) => lines.push(args.join(" "));
+  try {
+    const failing = async () => {
+      throw new TypeError(`Invalid header value: "Bearer ${KEY}"`);
+    };
+    await createTracker({
+      config: { trackUrl: "https://op.example/track", apiKey: KEY },
+      platform: "android",
+      storage: memoryStorage(),
+      fetchImpl: failing,
+    }).track({ analyticsLabel: "t1" }, IMPRESSION);
+  } finally {
+    console.warn = saved;
+  }
+  assert.ok(lines.some((line) => line.includes("TypeError")), lines.join("\n"));
+  assert.equal(lines.some((line) => line.includes(KEY)), false, lines.join("\n"));
+});

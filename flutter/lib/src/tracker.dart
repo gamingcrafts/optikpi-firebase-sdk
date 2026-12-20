@@ -230,7 +230,9 @@ final class PushTracker {
       if (response.statusCode >= 200 && response.statusCode < 300) return true;
       pushWarn('$status tracking failed: HTTP ${response.statusCode}');
     } on Object catch (error) {
-      pushWarn('$status tracking error: $error');
+      // With a key, only the error's type: a malformed key is quoted in a header error.
+      final hasKey = config.apiKey?.trim().isNotEmpty ?? false;
+      pushWarn('$status tracking error: ${hasKey ? error.runtimeType : error}');
     }
     return false;
   }

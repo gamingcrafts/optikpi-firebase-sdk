@@ -92,6 +92,8 @@
     { "data": { "contractVersion": "-1" }, "expected": false },
     { "data": { "contractVersion": "1.0" }, "expected": false },
     { "data": { "contractVersion": "two" }, "expected": false },
+    { "data": { "contractVersion": "01" }, "expected": true },
+    { "data": { "contractVersion": "0000000001" }, "expected": false },
     { "data": { "contractVersion": "99999999999999999999999" }, "expected": false }
   ],
 

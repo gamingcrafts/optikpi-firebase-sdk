@@ -13,8 +13,8 @@ push and is read exactly as before.
 | `contractVersion` | What an SDK that knows versions up to N does |
 |---|---|
 | absent or blank | Reads it as version 1. |
-| a whole number from `1` to N (spaces around it allowed) | Reads it fully. |
-| greater than N, or anything else (`0`, `1.5`, `two`) | Draws it as a **plain push** (below). |
+| a whole number from `1` to N: digits only, at most 9 of them (spaces around it allowed) | Reads it fully. |
+| greater than N, or anything else (`0`, `1.5`, `two`, 10 or more digits) | Draws it as a **plain push** (below). |
 
 A **plain push** (for a version the SDK doesn't know) is the push's text (`title`, `body`, …), picture
 (`imageUrl`) and banner (`bannerImageUrl`), opening its tap target. Its push style

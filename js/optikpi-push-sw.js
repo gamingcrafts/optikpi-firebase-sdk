@@ -58,7 +58,7 @@
   function isKnownContract(data) {
     const text = data?.contractVersion == null ? "" : String(data.contractVersion).trim();
     if (!text) return true;
-    return /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= CONTRACT_VERSION;
+    return /^\d{1,9}$/.test(text) && Number(text) >= 1 && Number(text) <= CONTRACT_VERSION;
   }
 
   /** The push's buttons, in order; entries without a label or a known action type are left out. */
@@ -460,7 +460,9 @@
         return true;
       } catch (error) {
         if (attempt >= delays.length) {
-          console.warn(`[OptikpiPush] ${event.status} tracking failed:`, error?.message ?? error);
+          // With a key, only the error's name: a malformed key may be quoted in a header error.
+          const reason = config.apiKey ? error?.name ?? "Error" : error?.message ?? error;
+          console.warn(`[OptikpiPush] ${event.status} tracking failed:`, reason);
           return false;
         }
         await sleep(delays[attempt]);
