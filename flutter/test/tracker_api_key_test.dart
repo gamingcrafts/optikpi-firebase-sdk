@@ -148,4 +148,50 @@ void main() {
       expect(PushConfig.fromJson(const PushConfig().toJson()).apiKey, isNull);
     },
   );
+
+  test('a report carries the device token when Firebase has one, and none otherwise', () async {
+    const config = PushConfig(trackUrl: 'https://op.example/track');
+    await PushTracker(
+      config: config,
+      platform: 'android',
+      client: server.client,
+    ).track({'analyticsLabel': 't1'}, PushTracker.impression);
+    await PushTracker(
+      config: config,
+      platform: 'android',
+      client: server.client,
+      deviceToken: () async => 'fcm-token',
+    ).track({'analyticsLabel': 't2'}, PushTracker.impression);
+    await PushTracker(
+      config: config,
+      platform: 'ios',
+      client: server.client,
+      deviceToken: () async => throw StateError('APNs token not set'),
+    ).track({'analyticsLabel': 't3'}, PushTracker.impression);
+    expect(server.reports[0].containsKey('token'), isFalse);
+    expect(server.reports[1]['token'], 'fcm-token');
+    expect(server.reports[2].containsKey('token'), isFalse);
+  });
+
+  test('a kept report holds no token and is resent with the current one', () async {
+    const config = PushConfig(trackUrl: 'https://op.example/track');
+    server.status = 503;
+    await PushTracker(
+      config: config,
+      platform: 'android',
+      client: server.client,
+      deviceToken: () async => 'old-token',
+    ).track({'analyticsLabel': 't1'}, PushTracker.impression);
+    expect('${await SharedPreferencesAsync().getAll()}', isNot(contains('old-token')));
+
+    server.status = 200;
+    await PushTracker(
+      config: config,
+      platform: 'android',
+      client: server.client,
+      deviceToken: () async => 'new-token',
+    ).track({'analyticsLabel': 't2'}, PushTracker.impression);
+    expect(server.sent.last, 'impression_t1');
+    expect(server.reports.last['token'], 'new-token');
+  });
 }

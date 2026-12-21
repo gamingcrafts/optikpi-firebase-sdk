@@ -152,7 +152,7 @@ while a player is logged in.
 **4. Your server** saves the token as the player's push token in the customer profile it sends
 OptiKPI (and clears it on logout).
 
-**5. Your server** serves `trackUrl`: it forwards the JSON body to OptiKPI's ingest URL with
+**5. Your server** serves `trackUrl`: it forwards the JSON body as it is (its `token` too) to OptiKPI's ingest URL with
 `Authorization: Bearer <ingest token>`. The token stays on the server. `trackingHeaders` adds
 headers your endpoint needs; `reportFields` copies push data keys (such as `environment`) into
 the report's body, also when it's resent. Every report carries `x-sdk-version: optikpi_push-flutter/{version}`.

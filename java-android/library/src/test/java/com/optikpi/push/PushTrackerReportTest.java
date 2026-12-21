@@ -41,6 +41,10 @@ public class PushTrackerReportTest {
 
     Request(String url) { this.url = url; }
 
+    JSONObject json() throws Exception {
+      return new JSONObject(body.toString("UTF-8"));
+    }
+
     String trackingId() throws Exception {
       return new JSONObject(body.toString("UTF-8")).getString("trackingId");
     }
@@ -54,6 +58,7 @@ public class PushTrackerReportTest {
 
   @Before
   public void setUp() {
+    PushTracker.tokenSource = () -> null;
     context = new ContextWrapper(null) {
       @Override public Context getApplicationContext() { return this; }
 
@@ -85,6 +90,7 @@ public class PushTrackerReportTest {
 
   @After
   public void tearDown() {
+    PushTracker.tokenSource = PushTracker.FIREBASE_TOKEN;
     PushTracker.opener = url -> (HttpURLConnection) url.openConnection();
     OptikpiPush.config = null;
   }
@@ -192,6 +198,32 @@ public class PushTrackerReportTest {
     track("t1");
     assertTrue(stored().contains("t1"));
     assertFalse(stored().contains(KEY));
+  }
+
+  @Test
+  public void aReportCarriesTheDeviceTokenWhenFirebaseHasOne() throws Exception {
+    configure(new OptikpiPush.Config.Builder().trackUrl("https://your-site.example/track"));
+    track("t1");
+    PushTracker.tokenSource = () -> "fcm-token";
+    track("t2");
+    PushTracker.tokenSource = () -> { throw new IllegalStateException("FirebaseApp not initialized"); };
+    track("t3");
+    assertFalse(requests.get(0).json().has("token"));
+    assertEquals("fcm-token", requests.get(1).json().getString("token"));
+    assertFalse(requests.get(2).json().has("token"));
+  }
+
+  @Test
+  public void aKeptReportHoldsNoTokenAndIsResentWithTheCurrentOne() throws Exception {
+    configure(new OptikpiPush.Config.Builder().trackUrl("https://your-site.example/track"));
+    PushTracker.tokenSource = () -> "old-token";
+    answers.add(503);
+    track("t1");
+    assertFalse(stored().contains("old-token"));
+    PushTracker.tokenSource = () -> "new-token";
+    track("t2");
+    assertEquals("t1", requests.get(2).trackingId());
+    assertEquals("new-token", requests.get(2).json().getString("token"));
   }
 
   /** Thread-safe in-memory preferences. */

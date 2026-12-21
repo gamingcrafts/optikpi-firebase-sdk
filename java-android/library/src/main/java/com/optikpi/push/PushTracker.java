@@ -6,6 +6,8 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.json.JSONObject;
 
@@ -20,6 +22,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Reports impression and click to the app's tracking URL, once per push and status (remembered
@@ -214,6 +217,32 @@ final class PushTracker {
 
   static volatile Opener opener = url -> (HttpURLConnection) url.openConnection();
 
+  /** The device's current FCM token; tests replace it. */
+  interface TokenSource {
+    @Nullable
+    String token() throws Exception;
+  }
+
+  /** Firebase keeps the token, so this is quick; the wait only covers Firebase starting up. */
+  static final TokenSource FIREBASE_TOKEN =
+      () -> Tasks.await(FirebaseMessaging.getInstance().getToken(), 5, TimeUnit.SECONDS);
+
+  static volatile TokenSource tokenSource = FIREBASE_TOKEN;
+
+  /** The token to report with, or null. On the tracker's thread only: it may wait for Firebase. */
+  @Nullable
+  private static String deviceToken() {
+    try {
+      String token = tokenSource.token();
+      return token == null || token.isEmpty() ? null : token;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return null;
+    } catch (Exception e) {
+      return null;
+    }
+  }
+
   private static HttpURLConnection open(OptikpiPush.Config config) throws java.io.IOException {
     HttpURLConnection connection = opener.open(new URL(config.reportUrl()));
     // The key goes to the report URL only: a redirect elsewhere fails the report instead.
@@ -230,6 +259,9 @@ final class PushTracker {
           .put("trackingId", trackingId)
           .put("status", status)
           .put("platform", "android");
+      // Read when the report is sent, never kept with it: a resend carries the current token.
+      String token = deviceToken();
+      if (token != null) body.put("token", token);
       connection = open(config);
       connection.setRequestMethod("POST");
       connection.setConnectTimeout(TIMEOUT_MS);

@@ -2,6 +2,7 @@
 
 ## 0.3.0
 
+- Each report carries the device's FCM token as `token` (contract/push-payload.md, *Tracking*), read when the report is sent and never kept with a report waiting for a resend. Without a token (none yet, or Firebase unavailable) the field is left out.
 - A blank `trackUrl` (empty or spaces) counts as unset, the same in every SDK.
 - Optional `apiKey` and `baseUrl` in `OptikpiPush.configure`. With an `apiKey`, every impression and click report
   carries `Authorization: Bearer <apiKey>` and goes to `trackUrl` (as before) or, without one, to

@@ -162,8 +162,16 @@ The SDK reports each push once per status:
 
 ```
 POST <trackUrl>
-{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios" }
+{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios",
+  "token": "<the device's FCM token>" }
 ```
+
+`token` is the device's FCM registration token, the one the push was sent to, so OptiKPI can check
+a report against the push it sent. It's left out when the SDK has none: on web until the page part
+has run `initOptikpiPush` (it hands the token to the service worker) and after logout; on iOS
+before APNs has registered the device; and in impressions from the iOS Notification Service
+Extension, which can't read the token. The SDK reads it when it sends the report, never keeps it
+with a report waiting for a resend, and doesn't log it.
 
 - **impression**: when the push is shown.
 - **click**: on a tap or a non-dismiss button, **except** when the tap opens the campaign redirect
@@ -184,9 +192,9 @@ once. The endpoint may get the same report more than once.
 ingest token (`Authorization: Bearer …`). The ingest token must stay server-side. OptiKPI counts each
 `trackingId` + `status` once, so retries are safe.
 
-A report body may gain optional fields later (for example the device's push `token`, for the server
-to check the report against the push it sent). An endpoint must accept and ignore fields it doesn't
-know, and forward the body as it is.
+A report body may gain more optional fields later. An endpoint must accept and ignore fields it
+doesn't know, and forward the body as it is: an operator's `trackUrl` that rebuilds the body from
+`trackingId`, `status` and `platform` drops the `token`.
 
 ### SDK key (`apiKey`, optional)
 

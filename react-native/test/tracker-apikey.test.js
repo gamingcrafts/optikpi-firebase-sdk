@@ -120,3 +120,36 @@ test("an error that quotes the key (a malformed key) isn't logged with it", asyn
   assert.ok(lines.some((line) => line.includes("TypeError")), lines.join("\n"));
   assert.equal(lines.some((line) => line.includes(KEY)), false, lines.join("\n"));
 });
+
+// ---------- The device's FCM token in reports ----------
+
+test("a report carries the device token when Firebase has one, and none otherwise", async () => {
+  const server = fakeServer();
+  const storage = memoryStorage();
+  const config = { trackUrl: "https://op.example/track", trackingHeaders: {} };
+  const make = (deviceToken) => createTracker({ config, platform: "ios", storage, fetchImpl: server.fetch, deviceToken });
+  await make(undefined).track({ analyticsLabel: "t1" }, IMPRESSION);
+  await make(async () => "fcm-token").track({ analyticsLabel: "t2" }, IMPRESSION);
+  await make(async () => {
+    throw new Error("APNs token not set");
+  }).track({ analyticsLabel: "t3" }, IMPRESSION);
+  assert.equal("token" in server.reports[0], false);
+  assert.equal(server.reports[1].token, "fcm-token");
+  assert.equal("token" in server.reports[2], false);
+});
+
+test("a kept report holds no token and is resent with the current one", async () => {
+  const server = fakeServer();
+  const storage = memoryStorage();
+  const config = { trackUrl: "https://op.example/track", trackingHeaders: {} };
+  const make = (token) =>
+    createTracker({ config, platform: "android", storage, fetchImpl: server.fetch, deviceToken: async () => token });
+  server.status = 503;
+  await make("old-token").track({ analyticsLabel: "t1" }, IMPRESSION);
+  assert.ok(storage.map.size > 0);
+  assert.equal(JSON.stringify([...storage.map]).includes("old-token"), false);
+  server.status = 200;
+  await make("new-token").track({ analyticsLabel: "t2" }, IMPRESSION);
+  assert.equal(server.sent.at(-1), "impression_t1");
+  assert.equal(server.reports.at(-1).token, "new-token");
+});

@@ -90,8 +90,8 @@ Firebase later makes a new token and passes it to `onNewToken`: send it to your 
 a player is logged in (step 3 sends it again after the next login).
 
 **5. Your server** saves the token as the player's `android_push_token` in the customer profile
-it sends OptiKPI (and clears it on logout), and serves `trackUrl`: it forwards the JSON body to
-OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
+it sends OptiKPI (and clears it on logout), and serves `trackUrl`: it forwards the JSON body as it is
+(its `token` too) to OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
 Use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
 `reportFields(List.of("environment"))` to copy push data keys into the report's body. Every report
 carries `x-sdk-version: optikpi_push-java-android/{version}`. Each report is kept before it's

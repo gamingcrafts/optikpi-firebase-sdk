@@ -87,7 +87,7 @@ The next `initOptikpiPush` (at the next login) returns a token to send again.
 
 - **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI. On
   logout, clear it.
-- **Tracking** (`trackUrl`): forward the JSON body to your OptiKPI ingest URL with
+- **Tracking** (`trackUrl`): forward the JSON body as it is (its `token` too) to your OptiKPI ingest URL with
   `Authorization: Bearer <ingest token>`. Keep the token on the server. The body's fields are in
   [`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
   tried again (twice right away, then with the next push or tap), so the endpoint may get the
