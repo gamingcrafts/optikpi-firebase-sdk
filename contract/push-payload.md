@@ -4,6 +4,50 @@ What OptiKPI sends through Firebase Cloud Messaging (FCM), and what every OptiKP
 (web, Java Android, Flutter, React Native and the iOS extension) reads. FCM `data` values are always **strings**:
 arrays and objects arrive JSON-encoded.
 
+## Contract version
+
+This document is **contract version 1**. A push names its version in `data.contractVersion`;
+OptiKPI's pushes today leave it out, which means `1`, so every push sent so far is a version 1
+push and is read exactly as before.
+
+| `contractVersion` | What an SDK that knows versions up to N does |
+|---|---|
+| absent or blank | Reads it as version 1. |
+| a whole number from `1` to N: digits only, at most 9 of them (spaces around it allowed) | Reads it fully. |
+| greater than N, or anything else (`0`, `1.5`, `two`, 10 or more digits) | Draws it as a **plain push** (below). |
+
+A **plain push** (for a version the SDK doesn't know) is the push's text (`title`, `body`, …), picture
+(`imageUrl`) and banner (`bannerImageUrl`), opening its tap target. Its push style
+(`notification_type` and the style fields), `carousel` and `buttons` are not read, because a newer
+version may give them another meaning. Everything else still works as in version 1: whether it is an
+OptiKPI push, its tracking id, impression and click, and the safe-target rules.
+
+Within a version, readers ignore what they don't know, so a sender can add to a version without
+breaking older SDKs:
+
+- an unknown field is ignored;
+- an unknown `notification_type` falls back to the picture styles, and an unknown or unusable style
+  is a plain push;
+- an unknown button action `type` drops that button;
+- an unknown value of a known field (e.g. `bannerTextPosition`) takes that field's default.
+
+So `contractVersion` goes up **only** when a version 1 SDK would draw the push *wrongly* by reading it
+as version 1: a field whose meaning changes, or a push that makes no sense without new fields. A push
+that only adds something (a new style that degrades to a plain push, a new field) keeps version 1 and
+works on every SDK released so far. Each SDK names the highest version it reads: web
+`OptikpiPushSW.contractVersion`, Java `PushPayload.CONTRACT_VERSION`, Flutter
+`PushPayload.contractVersion`, React Native `PushPayload.CONTRACT_VERSION`. The iOS extension doesn't
+read `contractVersion` yet: it draws its style text and picture from the version 1 fields.
+
+### Next: blocks (not in version 1)
+
+A later version is planned to describe a push as a list of blocks
+(`layout: {"v": 2, "blocks": [...]}`: title, body, image, banner, countdown, progress, carousel,
+buttons…), so templates and themes become data and a new combination needs no SDK release. It is not
+part of this contract yet; no SDK reads `layout`. Its rules, when written: unknown block skipped,
+unknown layout version drawn as a plain push, one renderer per platform. Until then a push with
+`layout` must also carry the version 1 fields, which SDKs keep drawing.
+
 ## Message shape
 
 - **Normal push**: a `notification` block (`title`, `body`, `image`) plus `data`. In the background
@@ -26,6 +70,7 @@ arrays and objects arrive JSON-encoded.
 | `ctaLink` | Older name of `clickLink` (Android). |
 | `analyticsLabel` (or `analytics_label`, `trackingId`; Android also `notification_id`) | The tracking ID sent with impression and click. |
 | `optikpiKey` | Sent by OptiKPI's provider on every push (blank on a Library "Send test"). |
+| `contractVersion` | Optional. The version of this contract the push is written to, a whole number as a string. Absent or blank means `1`. See *Contract version*. |
 
 **Only OptiKPI pushes.** The SDKs draw, track and route the taps of a push only when it carries a
 tracking ID or an `optikpiKey` field (even a blank one: send tests have no tracking ID). Any other push (the operator's own backend, another CRM) is left to
@@ -117,8 +162,16 @@ The SDK reports each push once per status:
 
 ```
 POST <trackUrl>
-{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios" }
+{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios",
+  "token": "<the device's FCM token>" }
 ```
+
+`token` is the device's FCM registration token, the one the push was sent to, so OptiKPI can check
+a report against the push it sent. It's left out when the SDK has none: on web until the page part
+has run `initOptikpiPush` (it hands the token to the service worker) and after logout; on iOS
+before APNs has registered the device; and in impressions from the iOS Notification Service
+Extension, which can't read the token. The SDK reads it when it sends the report, never keeps it
+with a report waiting for a resend, and doesn't log it.
 
 - **impression**: when the push is shown.
 - **click**: on a tap or a non-dismiss button, **except** when the tap opens the campaign redirect
@@ -136,8 +189,34 @@ stop at the first kept report that fails, so a down endpoint isn't hit with ever
 once. The endpoint may get the same report more than once.
 
 `trackUrl` is the **operator's** server, which forwards the body to OptiKPI's ingest URL with its
-ingest token (`Authorization: Bearer …`). The token must stay server-side, so the SDK never calls
-OptiKPI directly. OptiKPI counts each `trackingId` + `status` once, so retries are safe.
+ingest token (`Authorization: Bearer …`). The ingest token must stay server-side. OptiKPI counts each
+`trackingId` + `status` once, so retries are safe.
+
+A report body may gain more optional fields later. An endpoint must accept and ignore fields it
+doesn't know, and forward the body as it is: an operator's `trackUrl` that rebuilds the body from
+`trackingId`, `status` and `platform` drops the `token`.
+
+### SDK key (`apiKey`, optional)
+
+An app or site may give the SDK an **SDK key** in its `init`. With one, every report carries
+`Authorization: Bearer <apiKey>`, and the report goes to:
+
+1. `trackUrl`, when set (as before, now with the header); else
+2. `<baseUrl>/apigw/ingest/firebase`, OptiKPI's ingest URL, where `baseUrl` defaults to
+   `https://app.optikpi.com`.
+
+Without `apiKey` nothing changes: reports go to `trackUrl` only, with no `Authorization` header, and
+`baseUrl` is ignored. Rules every SDK keeps:
+
+- The key goes only to the report URL above, never to another origin: an SDK that can turn off
+  redirects does so for a report that carries the key (a redirect is then a failed report).
+- It is never kept with a report waiting for a resend; a resend reads it from the current config.
+- It is never logged, also not in debug mode.
+- Set by the SDK, it replaces an `Authorization` header from the app's own `trackingHeaders`.
+
+Use only a narrowly scoped SDK key, never the brand's `data` or `webhook` key (an app or page can be
+read by anyone who has it, and a `data` key would let anyone send customers, deposits and events). **OptiKPI's Firebase ingest route doesn't check the key yet**, so today it labels
+the reports but protects nothing.
 
 ## Shared test data
 

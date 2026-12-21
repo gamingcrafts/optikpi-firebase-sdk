@@ -149,6 +149,17 @@ public class ContractFixturesTest {
   }
 
   @Test
+  public void contractVersion() throws Exception {
+    JSONArray all = cases().getJSONArray("contractVersion");
+    for (int i = 0; i < all.length(); i++) {
+      JSONObject testCase = all.getJSONObject(i);
+      assertEquals(testCase.toString(), testCase.getBoolean("expected"),
+          PushPayload.isKnownContract(stringMap(testCase.getJSONObject("data"))));
+    }
+    assertEquals(1, PushPayload.CONTRACT_VERSION);
+  }
+
+  @Test
   public void progressText() throws Exception {
     JSONArray all = cases().getJSONArray("progressText");
     for (int i = 0; i < all.length(); i++) {

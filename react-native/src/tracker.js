@@ -11,8 +11,43 @@ export const MAX_PENDING = 100;
 /** How long a sent report is remembered, so a re-delivered push isn't reported twice. */
 export const SENT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10000;
+const TOKEN_TIMEOUT_MS = 5000;
+/** Where reports go with an `apiKey` and no `trackUrl`: `<baseUrl>` + this path. */
+export const DEFAULT_BASE_URL = "https://app.optikpi.com";
+const INGEST_PATH = "/apigw/ingest/firebase";
 const SENT_PREFIX = "optikpi_push.sent.";
 const PENDING_PREFIX = "optikpi_push.pending.";
+
+/**
+ * Where reports go: `trackUrl` when set; else, with an `apiKey`, OptiKPI's ingest URL under
+ * `baseUrl` (default https://app.optikpi.com); else nowhere (null).
+ */
+export function reportUrl({ trackUrl, apiKey, baseUrl } = {}) {
+  // A blank trackUrl counts as unset, as in every SDK.
+  const track = typeof trackUrl === "string" ? trackUrl.trim() : "";
+  if (track) return track;
+  if (!apiKey) return null;
+  return `${String(baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "")}${INGEST_PATH}`;
+}
+
+/**
+ * The report's headers: the SDK version, the app's `trackingHeaders`, and with an `apiKey`
+ * `Authorization: Bearer <apiKey>`, which replaces an Authorization header of the app's.
+ */
+export function reportHeaders({ trackingHeaders = {}, apiKey } = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    "x-sdk-version": `optikpi_push-react-native/${VERSION}`,
+    ...trackingHeaders,
+  };
+  if (apiKey) {
+    for (const name of Object.keys(headers)) {
+      if (name.toLowerCase() === "authorization") delete headers[name];
+    }
+    headers.Authorization = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
 
 /** A sent report's entry holds its send time; anything else isn't one of ours. */
 export function isExpired(sentAt, now) {
@@ -56,8 +91,36 @@ function keptFields(value) {
   return Object.fromEntries(Object.entries(value).filter(([, text]) => typeof text === "string"));
 }
 
-export function createTracker({ config, platform, storage, fetchImpl = fetch, now = Date.now }) {
+export function createTracker({
+  config,
+  platform,
+  storage,
+  fetchImpl = fetch,
+  now = Date.now,
+  deviceToken = async () => null,
+}) {
   let queue = Promise.resolve();
+
+  /**
+   * The device's current FCM token to report with, or null. Firebase keeps it, so this is quick;
+   * the wait only covers Firebase starting up (on iOS, before APNs has registered the device, it throws).
+   */
+  async function readToken() {
+    let timer;
+    try {
+      const token = await Promise.race([
+        deviceToken(),
+        new Promise((resolve) => {
+          timer = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS);
+        }),
+      ]);
+      return typeof token === "string" && token ? token : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   function enqueue(work) {
     const next = queue.then(work).catch((error) => warn(`Tracking error: ${error}`));
@@ -66,23 +129,26 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
   }
 
   async function send(id, status, fields) {
+    // Read when the report is sent, never kept with it: a resend carries the current token.
+    const token = await readToken();
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      const response = await fetchImpl(config.trackUrl, {
+      const response = await fetchImpl(reportUrl(config), {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sdk-version": `optikpi_push-react-native/${VERSION}`,
-          ...config.trackingHeaders,
-        },
-        body: JSON.stringify({ ...fields, trackingId: id, status, platform }),
+        headers: reportHeaders(config),
+        body: JSON.stringify({ ...fields, trackingId: id, status, platform, ...(token ? { token } : {}) }),
         signal: controller?.signal,
+        // The key goes to the report URL only. React Native's fetch ignores this and follows
+        // redirects, but Android (OkHttp) drops Authorization on a redirect to another host and
+        // iOS (RCTHTTPRequestHandler) sends only cookies with a redirected request.
+        ...(config.apiKey ? { redirect: "error" } : {}),
       });
       if (response.ok) return true;
       warn(`${status} tracking failed: HTTP ${response.status}`);
     } catch (error) {
-      warn(`${status} tracking error: ${error?.message ?? error}`);
+      // With a key, only the error's name: a malformed key may be quoted in a header error.
+      warn(`${status} tracking error: ${config.apiKey ? error?.name ?? "Error" : error?.message ?? error}`);
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -163,7 +229,7 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
     /** Sends a report for `data`; resolves once it's sent or kept for later. */
     track(data, status) {
       const id = readTrackingId(data);
-      if (!id || !config.trackUrl) return Promise.resolve();
+      if (!id || !reportUrl(config)) return Promise.resolve();
       const fields = reportedFields(data, config.reportFields);
       const key = `${status}_${id}`;
       // Kept now, not when its turn in the queue comes: a backlog being sent ahead of it may
@@ -177,7 +243,7 @@ export function createTracker({ config, platform, storage, fetchImpl = fetch, no
     /** Sends kept reports, and forgets sent reports older than 30 days. */
     flush() {
       const forget = enqueue(forgetOldSent);
-      return config.trackUrl ? enqueue(() => sendPending(null)) : forget;
+      return reportUrl(config) ? enqueue(() => sendPending(null)) : forget;
     },
   };
 }

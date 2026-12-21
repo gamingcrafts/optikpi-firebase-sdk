@@ -5,6 +5,8 @@
 export const MAX_BUTTONS = 3;
 /** At most this many carousel images are used. */
 export const MAX_CAROUSEL_IMAGES = 5;
+/** The highest payload contract version this SDK reads (contract/push-payload.md). */
+export const CONTRACT_VERSION = 1;
 
 const BUTTON_TYPES = new Set(["deeplink", "url", "dismiss", "custom"]);
 const NUMBER = /^-?\d+(\.\d+)?$/;
@@ -100,9 +102,21 @@ export function firstCarouselImage(data) {
   return carouselImages(data)[0] ?? null;
 }
 
+/**
+ * True when this SDK reads the push's contract version: `contractVersion` absent or blank
+ * (version 1), or a whole number up to CONTRACT_VERSION. Any other push is drawn as a plain
+ * push: no style, carousel or buttons.
+ */
+export function isKnownContract(data) {
+  const version = read(data, "contractVersion");
+  if (version == null) return true;
+  if (!DIGITS.test(version) || version.length > 9) return false;
+  return Number(version) >= 1 && Number(version) <= CONTRACT_VERSION;
+}
+
 function carousel(data) {
   const raw = read(data, "carousel");
-  if (raw == null) return null;
+  if (raw == null || !isKnownContract(data)) return null;
   try {
     const value = JSON.parse(raw);
     return value && typeof value === "object" && !Array.isArray(value) ? value : null;
@@ -154,6 +168,7 @@ function flag(value, fallback) {
  * unusable is `plain`.
  */
 export function pushStyle(data) {
+  if (!isKnownContract(data)) return { ...PLAIN };
   const notificationType = read(data, "notification_type")?.toLowerCase();
   if (notificationType === "timer") {
     const endsAt = timerEnd(read(data, "timer_end_at"));
@@ -300,7 +315,7 @@ function asString(value) {
 /** The push's buttons, in order (at most 3); entries without a label or known type are dropped. */
 export function buttons(data) {
   const raw = read(data, "buttons");
-  if (raw == null) return [];
+  if (raw == null || !isKnownContract(data)) return [];
   let items;
   try {
     items = JSON.parse(raw);

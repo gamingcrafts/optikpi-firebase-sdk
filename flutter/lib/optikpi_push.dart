@@ -73,6 +73,12 @@ abstract final class OptikpiPush {
   /// registers the background handler, routes taps (also the one that launched the app) and
   /// sends reports that failed earlier.
   ///
+  /// [apiKey] is an OptiKPI SDK key (a narrowly scoped one, never the brand's `data` or `webhook`
+  /// key): each
+  /// report then carries `Authorization: Bearer <apiKey>`, sent only to the report URL, which is
+  /// [trackUrl] or, without one, `<baseUrl>/apigw/ingest/firebase` ([baseUrl] defaults to
+  /// https://app.optikpi.com). Without [apiKey] nothing changes and [baseUrl] is ignored.
+  ///
   /// [trackUrl] is your server's tracking endpoint, which forwards to OptiKPI with your ingest
   /// token. [onOpen] opens a tap's target, a path of your app or an http(s) URL; without it
   /// http(s) URLs open in the browser and paths are ignored. A tap that launched the app reaches
@@ -99,6 +105,8 @@ abstract final class OptikpiPush {
   ///   or OptiKPI pushes in the foreground show twice.
   static Future<void> init({
     String? trackUrl,
+    String? apiKey,
+    String? baseUrl,
     PushOpenHandler? onOpen,
     Map<String, String> appLinks = const {},
     Map<String, String> customActionRoutes = const {},
@@ -114,6 +122,8 @@ abstract final class OptikpiPush {
     _isStarting = true;
     _config = PushConfig(
       trackUrl: trackUrl,
+      apiKey: apiKey?.trim().isEmpty ?? true ? null : apiKey!.trim(),
+      baseUrl: baseUrl?.trim().isEmpty ?? true ? null : baseUrl!.trim(),
       appLinks: Map.unmodifiable(appLinks),
       customActionRoutes: Map.unmodifiable(customActionRoutes),
       trackingHeaders: Map.unmodifiable(trackingHeaders),
@@ -129,7 +139,11 @@ abstract final class OptikpiPush {
     await prefs.setBool(_ownsPluginKey, initializeLocalNotifications);
     _tracker = _newTracker(_config);
     final plugin = await _initPlugin(isForeground: true);
-    pushLog('init $optikpiPushVersion, trackUrl $trackUrl');
+    // Never the key itself: only whether there is one.
+    pushLog(
+      'init $optikpiPushVersion, reports to ${_config.reportUrl}'
+      '${_config.apiKey != null ? ' (with apiKey)' : ''}',
+    );
 
     for (final subscription in _subscriptions) {
       await subscription.cancel();
@@ -301,6 +315,8 @@ abstract final class OptikpiPush {
   static PushTracker _newTracker(PushConfig config) => PushTracker(
     config: config,
     platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
+    // ignore: deprecated_member_use
+    deviceToken: () => FirebaseMessaging.instance.getToken(),
   );
 
   static Future<FlutterLocalNotificationsPlugin> _initPlugin({required bool isForeground}) async {

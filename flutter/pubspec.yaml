@@ -1,6 +1,6 @@
 name: optikpi_push
 description: OptiKPI push notifications for Flutter apps. Draws OptiKPI pushes (text, picture, banner, action buttons, timer and progress styles), routes taps and reports impression and click.
-version: 0.2.1
+version: 0.3.0
 publish_to: 'none'
 repository: https://github.com/gamingcrafts/optikpi-firebase-sdk/tree/master/flutter
 

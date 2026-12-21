@@ -134,6 +134,35 @@ is removed at the end, unless `dismiss_on_expire` is `false`; a timer push that 
 end isn't shown. A progress push shows
 a progress bar.
 
+## SDK key (optional)
+
+From OptiKPI you can get an SDK key and give it to the SDK. Every impression and click report then
+carries `Authorization: Bearer <apiKey>`:
+
+```js
+OptikpiPush.configure({
+  apiKey: "<your SDK key>", // reports to OptiKPI; add trackUrl to keep your endpoint
+});
+```
+
+- With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
+  straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+- Without `apiKey` nothing changes, and `baseUrl` is ignored.
+- The key goes only to that report URL: React Native's `fetch` always follows redirects, but doesn't carry the key to another host: on Android (OkHttp) a redirect to another host drops `Authorization`, and on iOS React Native sends only cookies with a redirected request. Still, point the SDK at a URL that doesn't redirect. It is never kept with a report waiting
+  for a resend (a resend reads it from your config) and never logged, also in debug mode.
+- The key replaces an `Authorization` header in `trackingHeaders`.
+- **iOS: the Notification Service Extension doesn't take the key yet.** It reports the impression
+  of a push iOS draws in the background itself, to `OptikpiPushTrackUrl` in its `Info.plist` with
+  the headers in `OptikpiPushTrackHeaders`. With only `apiKey` set (no `trackUrl`), set those two
+  to the report URL and `Authorization: Bearer <apiKey>`, or those impressions aren't reported.
+  Taps are reported by the SDK with the key.
+- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
+  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
+  deposits and events for your brand.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
+
 ## Debug and test
 
 - `OptikpiPush.debug = true` logs pushes, taps and reports with the `[OptikpiPush]` prefix.

@@ -15,6 +15,12 @@
     },
     { "name": "not JSON", "data": { "buttons": "not json" }, "expected": [] },
     { "name": "not an array", "data": { "buttons": "{\"label\":\"Go\"}" }, "expected": [] },
+    {
+      "name": "contract version 1 reads buttons",
+      "data": { "contractVersion": "1", "buttons": "[{\"label\":\"Deposit\",\"action\":{\"type\":\"deeplink\",\"value\":\"app://deposit\"}}]" },
+      "expected": [{ "label": "Deposit", "type": "deeplink", "value": "app://deposit", "customData": {} }]
+    },
+    { "name": "newer contract version: buttons are not read", "data": { "contractVersion": "2", "buttons": "[{\"label\":\"Deposit\",\"action\":{\"type\":\"deeplink\",\"value\":\"app://deposit\"}}]" }, "expected": [] },
     { "name": "no buttons field", "data": {}, "expected": [] }
   ],
 
@@ -75,6 +81,22 @@
     { "data": {}, "expected": null }
   ],
 
+  "contractVersion": [
+    { "data": {}, "expected": true },
+    { "data": { "contractVersion": "1" }, "expected": true },
+    { "data": { "contractVersion": " 1 " }, "expected": true },
+    { "data": { "contractVersion": "" }, "expected": true },
+    { "data": { "contractVersion": "2" }, "expected": false },
+    { "data": { "contractVersion": "10" }, "expected": false },
+    { "data": { "contractVersion": "0" }, "expected": false },
+    { "data": { "contractVersion": "-1" }, "expected": false },
+    { "data": { "contractVersion": "1.0" }, "expected": false },
+    { "data": { "contractVersion": "two" }, "expected": false },
+    { "data": { "contractVersion": "01" }, "expected": true },
+    { "data": { "contractVersion": "0000000001" }, "expected": false },
+    { "data": { "contractVersion": "99999999999999999999999" }, "expected": false }
+  ],
+
   "isOptikpiPush": [
     { "data": { "analyticsLabel": "t1", "title": "Hi" }, "expected": true },
     { "data": { "trackingId": "t3" }, "expected": true },
@@ -89,6 +111,7 @@
     { "data": { "carousel": "{\"transition\":\"slide\",\"images\":[\"\",\"ftp://a/b.png\",\"https://img/1.png\"]}" }, "expected": "https://img/1.png" },
     { "data": { "carousel": "{\"images\":[]}" }, "expected": null },
     { "data": { "carousel": "broken" }, "expected": null },
+    { "data": { "contractVersion": "2", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}" }, "expected": null },
     { "data": {}, "expected": null }
   ],
 
@@ -130,7 +153,13 @@
     {"name": "banner overlay without a banner", "data": {"bannerTextOverlay": "true"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
     {"name": "carousel wins over a banner overlay", "data": {"bannerTextOverlay": "true", "bannerImageUrl": "https://img/banner.png", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}},
     {"name": "timer wins over a carousel", "data": {"notification_type": "timer", "timer_end_at": "1767225600000", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
-    {"name": "unknown notification type falls back to the picture styles", "data": {"notification_type": "standard", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}}
+    {"name": "unknown notification type falls back to the picture styles", "data": {"notification_type": "standard", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "carousel", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": ["https://img/1.png", "https://img/2.png"], "autoRotate": false, "textPosition": null}},
+    {"name": "contract version 1 is read as before", "data": {"contractVersion": "1", "notification_type": "timer", "timer_end_at": "1767225600000"}, "expected": {"type": "timer", "endsAt": 1767225600000, "dismissOnExpire": true, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "blank contract version is version 1", "data": {"contractVersion": " ", "notification_type": "progress_bar"}, "expected": {"type": "progress", "endsAt": null, "dismissOnExpire": null, "progressValue": 0, "progressMax": 100, "progressDirection": "static", "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "newer contract version: a timer is a plain push", "data": {"contractVersion": "2", "notification_type": "timer", "timer_end_at": "1767225600000"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "newer contract version: carousel and overlay are not read", "data": {"contractVersion": "2", "bannerTextOverlay": "true", "bannerImageUrl": "https://img/banner.png", "carousel": "{\"transition\":\"manual\",\"images\":[\"https://img/1.png\",\"https://img/2.png\"]}"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "unreadable contract version is a plain push", "data": {"contractVersion": "1.5", "notification_type": "progress_bar"}, "expected": {"type": "plain", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": null}},
+    {"name": "unknown fields and notification types are ignored", "data": {"layout": "{\"v\":2,\"blocks\":[]}", "someNewField": "x", "notification_type": "countdown", "bannerTextOverlay": "true", "bannerImageUrl": "https://img/banner.png"}, "expected": {"type": "bannerOverlay", "endsAt": null, "dismissOnExpire": null, "progressValue": null, "progressMax": null, "progressDirection": null, "images": [], "autoRotate": null, "textPosition": "bottom"}}
   ],
 
   "progressText": [

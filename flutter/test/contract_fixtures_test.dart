@@ -76,6 +76,37 @@ void main() {
     }
   });
 
+  test('contract version', () {
+    for (final c in section('contractVersion')) {
+      expect(
+        PushPayload.isKnownContract(stringMap(c['data'])),
+        c['expected'],
+        reason: '${c['data']}',
+      );
+    }
+    expect(PushPayload.contractVersion, 1);
+  });
+
+  test('a newer contract version is a plain push with its text, picture, banner and target', () {
+    final push = {
+      'contractVersion': '2',
+      'analyticsLabel': 't1',
+      'title': 'Hi',
+      'imageUrl': 'https://img/i.png',
+      'url': '/games',
+      'carousel': '{"images":["https://img/1.png","https://img/2.png"]}',
+    };
+    expect(PushPayload.style(push).type, PushStyleType.plain);
+    expect(PushPayload.bannerUrl(push), isNull);
+    expect(PushPayload.imageUrl(push), 'https://img/i.png');
+    expect(PushPayload.tapTarget(push), '/games');
+    expect(PushPayload.trackingId(push), 't1');
+    expect(
+      PushPayload.bannerUrl({...push, 'bannerImageUrl': 'https://img/b.png'}),
+      'https://img/b.png',
+    );
+  });
+
   test('push style', () {
     for (final c in section('pushStyle')) {
       final style = PushPayload.style(stringMap(c['data']));

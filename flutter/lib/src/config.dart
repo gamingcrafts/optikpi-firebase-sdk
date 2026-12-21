@@ -5,6 +5,8 @@ import 'dart:convert';
 final class PushConfig {
   const PushConfig({
     this.trackUrl,
+    this.apiKey,
+    this.baseUrl,
     this.appLinks = const {},
     this.customActionRoutes = const {},
     this.trackingHeaders = const {},
@@ -17,6 +19,32 @@ final class PushConfig {
 
   /// Your server's tracking endpoint; it forwards to OptiKPI with your ingest token.
   final String? trackUrl;
+
+  /// Where reports go with an [apiKey] and no [trackUrl]: `<baseUrl>` + this path.
+  static const String defaultBaseUrl = 'https://app.optikpi.com';
+  static const String _ingestPath = '/apigw/ingest/firebase';
+
+  /// OptiKPI SDK key: each report then carries `Authorization: Bearer <apiKey>`, sent only to
+  /// [reportUrl]. It replaces an `Authorization` header in [trackingHeaders]. Never kept with a
+  /// report waiting for a resend, never logged. Null: nothing changes.
+  final String? apiKey;
+
+  /// With an [apiKey] and no [trackUrl], reports go to `<baseUrl>/apigw/ingest/firebase`
+  /// (default [defaultBaseUrl]).
+  final String? baseUrl;
+
+  /// Where reports go: [trackUrl] when set; else, with an [apiKey], OptiKPI's ingest URL under
+  /// [baseUrl]; else nowhere (null).
+  String? get reportUrl {
+    // A blank trackUrl counts as unset, as in every SDK.
+    final track = trackUrl?.trim() ?? '';
+    if (track.isNotEmpty) return track;
+    final key = apiKey?.trim() ?? '';
+    if (key.isEmpty) return null;
+    var base = baseUrl?.trim() ?? '';
+    if (base.isEmpty) base = defaultBaseUrl;
+    return '${base.replaceFirst(RegExp(r'/+$'), '')}$_ingestPath';
+  }
 
   /// `app://<name>` button links → paths, e.g. `deposit` → `/wallet/deposit`.
   final Map<String, String> appLinks;
@@ -34,8 +62,12 @@ final class PushConfig {
   /// The status-bar icon on Android, as a resource name (`@mipmap/…` or `@drawable/…`).
   final String androidIcon;
 
+  /// Stored for the background isolate, which never sees `init`. The SDK key is in it, as in the
+  /// app itself; reports kept for a resend never hold it.
   String toJson() => jsonEncode({
     'trackUrl': trackUrl,
+    'apiKey': apiKey,
+    'baseUrl': baseUrl,
     'appLinks': appLinks,
     'customActionRoutes': customActionRoutes,
     'trackingHeaders': trackingHeaders,
@@ -51,9 +83,13 @@ final class PushConfig {
       Map<String, String> strings(Object? value) =>
           value is Map ? value.map((key, value) => MapEntry('$key', '$value')) : const {};
       final trackUrl = map['trackUrl'];
+      final apiKey = map['apiKey'];
+      final baseUrl = map['baseUrl'];
       final icon = map['androidIcon'];
       return PushConfig(
         trackUrl: trackUrl is String && trackUrl.isNotEmpty ? trackUrl : null,
+        apiKey: apiKey is String && apiKey.isNotEmpty ? apiKey : null,
+        baseUrl: baseUrl is String && baseUrl.isNotEmpty ? baseUrl : null,
         appLinks: strings(map['appLinks']),
         customActionRoutes: strings(map['customActionRoutes']),
         trackingHeaders: strings(map['trackingHeaders']),

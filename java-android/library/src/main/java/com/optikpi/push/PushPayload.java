@@ -24,6 +24,10 @@ public final class PushPayload {
   /** Android shows at most 3 notification actions. */
   public static final int MAX_BUTTONS = 3;
 
+  /** The highest payload contract version this SDK reads (contract/push-payload.md). */
+  public static final int CONTRACT_VERSION = 1;
+  private static final Pattern DIGITS = Pattern.compile("\\d+");
+
   private static final Set<String> BUTTON_TYPES =
       new HashSet<>(Arrays.asList("deeplink", "url", "dismiss", "custom"));
 
@@ -43,6 +47,19 @@ public final class PushPayload {
       this.value = value;
       this.customData = Collections.unmodifiableMap(customData);
     }
+  }
+
+  /**
+   * True when this SDK reads the push's contract version: {@code contractVersion} absent or
+   * blank (version 1), or a whole number up to {@link #CONTRACT_VERSION}. Any other push is drawn
+   * as a plain push: no style, carousel or buttons.
+   */
+  public static boolean isKnownContract(@Nullable Map<String, String> data) {
+    String version = read(data, "contractVersion");
+    if (version == null) return true;
+    if (!DIGITS.matcher(version).matches() || version.length() > 9) return false;
+    int number = Integer.parseInt(version);
+    return number >= 1 && number <= CONTRACT_VERSION;
   }
 
   @Nullable
@@ -169,6 +186,7 @@ public final class PushPayload {
    */
   @NonNull
   public static Style style(@Nullable Map<String, String> data) {
+    if (!isKnownContract(data)) return Style.PLAIN_STYLE;
     String notificationType = lower(read(data, "notification_type"));
     if (notificationType.equals("timer")) {
       Long endsAt = timerEnd(read(data, "timer_end_at"));
@@ -287,7 +305,7 @@ public final class PushPayload {
   static List<String> carouselImages(@Nullable Map<String, String> data) {
     List<String> urls = new ArrayList<>();
     String raw = read(data, "carousel");
-    if (raw == null) return urls;
+    if (raw == null || !isKnownContract(data)) return urls;
     try {
       JSONArray images = new JSONObject(raw).optJSONArray("images");
       for (int i = 0; images != null && i < images.length() && urls.size() < MAX_CAROUSEL_IMAGES; i++) {
@@ -348,7 +366,7 @@ public final class PushPayload {
   public static List<Button> buttons(@Nullable Map<String, String> data) {
     List<Button> buttons = new ArrayList<>();
     String raw = read(data, "buttons");
-    if (raw == null) return buttons;
+    if (raw == null || !isKnownContract(data)) return buttons;
     JSONArray items;
     try {
       items = new JSONArray(raw);

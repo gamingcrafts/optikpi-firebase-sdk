@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class OptikpiPush {
   /** Kept equal to java-android/CHANGELOG.md and the release tag (`java-android-v…`, see VersionTest). */
-  public static final String VERSION = "0.2.1";
+  public static final String VERSION = "0.3.0";
   static final String TAG = "OptikpiPush";
   static final String EXTRA_PAYLOAD = "optikpi_push_payload";
   static final String EXTRA_BUTTON_INDEX = "optikpi_push_button";
@@ -60,7 +60,14 @@ public final class OptikpiPush {
   }
 
   public static final class Config {
+    /** Where reports go with an {@code apiKey} and no {@code trackUrl}: base URL + this path. */
+    static final String DEFAULT_BASE_URL = "https://app.optikpi.com";
+    static final String INGEST_PATH = "/apigw/ingest/firebase";
+
     @Nullable final String trackUrl;
+    /** Sent as {@code Authorization: Bearer} on reports; never stored with a report or logged. */
+    @Nullable final String apiKey;
+    @Nullable final String baseUrl;
     @DrawableRes final int smallIcon;
     @Nullable final Class<? extends Activity> launchActivity;
     final Map<String, String> appLinks;
@@ -72,6 +79,8 @@ public final class OptikpiPush {
 
     private Config(Builder builder) {
       trackUrl = builder.trackUrl;
+      apiKey = blankToNull(builder.apiKey);
+      baseUrl = blankToNull(builder.baseUrl);
       smallIcon = builder.smallIcon;
       launchActivity = builder.launchActivity;
       appLinks = Collections.unmodifiableMap(new HashMap<>(builder.appLinks));
@@ -82,8 +91,32 @@ public final class OptikpiPush {
       reportFields = Collections.unmodifiableList(new java.util.ArrayList<>(builder.reportFields));
     }
 
+    @Nullable
+    private static String blankToNull(@Nullable String value) {
+      if (value == null) return null;
+      String trimmed = value.trim();
+      return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * Where reports go: {@code trackUrl} when set; else, with an {@code apiKey}, OptiKPI's ingest
+     * URL under {@code baseUrl} (default {@value #DEFAULT_BASE_URL}); else nowhere (null).
+     */
+    @Nullable
+    String reportUrl() {
+      // A blank trackUrl counts as unset, as in every SDK.
+      String track = blankToNull(trackUrl);
+      if (track != null) return track;
+      if (apiKey == null) return null;
+      String base = baseUrl != null ? baseUrl : DEFAULT_BASE_URL;
+      while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+      return base + INGEST_PATH;
+    }
+
     public static final class Builder {
       private String trackUrl;
+      private String apiKey;
+      private String baseUrl;
       private int smallIcon;
       private Class<? extends Activity> launchActivity;
       private Map<String, String> appLinks = Collections.emptyMap();
@@ -95,6 +128,18 @@ public final class OptikpiPush {
 
       /** Your server's tracking endpoint; it forwards to OptiKPI with your ingest token. */
       public Builder trackUrl(@Nullable String url) { trackUrl = url; return this; }
+      /**
+       * OptiKPI SDK key: each report then carries {@code Authorization: Bearer <apiKey>}, sent
+       * only to the report URL ({@code trackUrl}, else OptiKPI's ingest URL under
+       * {@link #baseUrl}). Use a narrowly scoped SDK key, never the brand's data or webhook key.
+       * Without it nothing changes.
+       */
+      public Builder apiKey(@Nullable String key) { apiKey = key; return this; }
+      /**
+       * OptiKPI's URL for reports when there's an {@code apiKey} and no {@code trackUrl}:
+       * reports go to {@code <baseUrl>/apigw/ingest/firebase}. Default https://app.optikpi.com.
+       */
+      public Builder baseUrl(@Nullable String url) { baseUrl = url; return this; }
       /** Status-bar icon (white on transparent). Defaults to the app icon. */
       public Builder smallIcon(@DrawableRes int icon) { smallIcon = icon; return this; }
       /** The activity a tap opens; it must call {@link #handleIntent}. Defaults to the launcher. */
@@ -118,7 +163,8 @@ public final class OptikpiPush {
     }
   }
 
-  @Nullable private static volatile Config config;
+  /** Set by {@link #init}; package-private for the tracker's tests. */
+  @Nullable static volatile Config config;
   private static volatile boolean isDebug;
 
   /** Tracking-id keys, left out of a test push so nothing is reported for it. */
@@ -135,7 +181,9 @@ public final class OptikpiPush {
     PushNotifier.ensureChannel(appContext);
     // Reports that failed earlier (no network, server down) are sent again.
     PushTracker.flush(appContext);
-    debug("init " + VERSION + ", trackUrl " + pushConfig.trackUrl);
+    // Never the key itself: only whether there is one.
+    debug("init " + VERSION + ", reports to " + pushConfig.reportUrl()
+        + (pushConfig.apiKey != null ? " (with apiKey)" : ""));
   }
 
   /** Logs what the SDK does (pushes, taps, reports) with the tag {@value #TAG}. Off by default. */

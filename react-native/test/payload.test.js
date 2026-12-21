@@ -35,3 +35,20 @@ test("toStringMap and withoutTrackingIds", () => {
     title: "Hi",
   });
 });
+
+test("a newer contract version is a plain push with its text, picture, banner and target", () => {
+  const push = {
+    contractVersion: "2",
+    analyticsLabel: "t1",
+    title: "Hi",
+    imageUrl: "https://img/i.png",
+    url: "/games",
+    carousel: JSON.stringify({ images: ["https://img/1.png", "https://img/2.png"] }),
+  };
+  assert.equal(payload.pushStyle(push).type, "plain");
+  assert.equal(payload.bannerUrl(push), null);
+  assert.equal(payload.imageUrl(push), "https://img/i.png");
+  assert.equal(payload.tapTarget(push), "/games");
+  assert.equal(payload.trackingId(push), "t1");
+  assert.equal(payload.bannerUrl({ ...push, bannerImageUrl: "https://img/b.png" }), "https://img/b.png");
+});

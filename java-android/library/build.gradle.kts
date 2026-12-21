@@ -16,6 +16,9 @@ android {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
+
+  // PushTrackerReportTest subclasses ContextWrapper: android.jar's stubs would throw.
+  testOptions.unitTests.isReturnDefaultValues = true
 }
 
 // The shared android-rich sources (carousel, banner overlay, timer, progress), through the

@@ -15,7 +15,9 @@
   "use strict";
 
   /** Kept equal to package.json, CHANGELOG.md and the release tag (`js-v…`). */
-  const SDK_VERSION = "0.1.0";
+  const SDK_VERSION = "0.2.0";
+  /** The highest payload contract version this SDK reads (contract/push-payload.md). */
+  const CONTRACT_VERSION = 1;
   const FIREBASE_VERSION = "12.18.0";
   const BUTTON_ACTION_PREFIX = "optikpi_push_button_";
   const BUTTON_TYPES = new Set(["deeplink", "url", "dismiss", "custom"]);
@@ -26,12 +28,21 @@
   const MAX_QUEUED_EVENTS = 100;
   /** A stalled request gives up after this, rather than use up the worker's lifetime. */
   const POST_TIMEOUT_MS = 10000;
+  /** Where reports go with an `apiKey` and no `trackUrl`: `<baseUrl>` + this path. */
+  const DEFAULT_BASE_URL = "https://app.optikpi.com";
+  const INGEST_PATH = "/apigw/ingest/firebase";
   const DB_NAME = "optikpi-push";
   const DB_STORE = "pendingEvents";
+  /** The device's FCM token, which the page part hands over: its own database, apart from the queue. */
+  const DEVICE_DB_NAME = "optikpi-push-device";
+  const DEVICE_STORE = "device";
 
   const config = {
     debug: false,
     trackUrl: null,
+    // OptiKPI SDK key: sent as `Authorization: Bearer` on reports, never stored or logged.
+    apiKey: null,
+    baseUrl: null,
     defaultPath: "/",
     // `app://<name>` deep links → page path, e.g. { deposit: "/wallet/deposit" }.
     appLinks: {},
@@ -42,8 +53,20 @@
 
   // ---------- Payload reading (pure; exported for tests) ----------
 
+  /**
+   * True when this SDK reads the push's contract version: `contractVersion` absent or blank
+   * (version 1), or a whole number up to CONTRACT_VERSION. Any other push is drawn as a plain
+   * push: no style, carousel or buttons.
+   */
+  function isKnownContract(data) {
+    const text = data?.contractVersion == null ? "" : String(data.contractVersion).trim();
+    if (!text) return true;
+    return /^\d{1,9}$/.test(text) && Number(text) >= 1 && Number(text) <= CONTRACT_VERSION;
+  }
+
   /** The push's buttons, in order; entries without a label or a known action type are left out. */
   function readPushButtons(data) {
+    if (!isKnownContract(data)) return [];
     let decoded = data?.buttons;
     if (typeof decoded === "string") {
       try {
@@ -221,6 +244,7 @@
 
   /** The first http(s) image of `data.carousel` (`{"transition":…,"images":[…]}`), if any. */
   function firstCarouselImage(data) {
+    if (!isKnownContract(data)) return undefined;
     try {
       const images = JSON.parse(data?.carousel || "{}").images;
       if (!Array.isArray(images)) return undefined;
@@ -287,6 +311,7 @@
   }
 
   function readCarousel(data) {
+    if (!isKnownContract(data)) return { images: [], autoRotate: false };
     try {
       const carousel = JSON.parse(data?.carousel || "{}");
       const images = Array.isArray(carousel.images)
@@ -315,6 +340,7 @@
       autoRotate: null,
       textPosition: null,
     };
+    if (!isKnownContract(data)) return style;
     const notificationType = readLower(data?.notification_type);
     if (notificationType === "timer") {
       const endsAt = readTimerEnd(data?.timer_end_at);
@@ -381,11 +407,25 @@
   // ---------- Tracking ----------
 
   /**
+   * Where reports go: `trackUrl` when set; else, with an `apiKey`, OptiKPI's ingest URL under
+   * `baseUrl` (default https://app.optikpi.com); else nowhere (null).
+   */
+  function reportUrl(options = config) {
+    // A blank trackUrl counts as unset, as in every SDK.
+    const trackUrl = typeof options.trackUrl === "string" ? options.trackUrl.trim() : "";
+    if (trackUrl) return trackUrl;
+    if (!options.apiKey) return null;
+    const base = String(options.baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+    return `${base}${INGEST_PATH}`;
+  }
+
+  /**
    * `x-sdk-version` on a same-origin `trackUrl` only. On another origin the JSON body already
    * needs a CORS preflight, so the endpoint must allow POST with `Content-Type`; leaving out the
-   * custom header means it doesn't also have to allow `x-sdk-version`.
+   * custom header means it doesn't also have to allow `x-sdk-version`. With an `apiKey`,
+   * `Authorization: Bearer <apiKey>` (a cross-origin endpoint must then allow `Authorization`).
    */
-  function trackHeaders(trackUrl, origin) {
+  function trackHeaders(trackUrl, origin, apiKey = null) {
     const headers = { "Content-Type": "application/json" };
     try {
       if (new URL(trackUrl, origin).origin === origin) {
@@ -394,15 +434,50 @@
     } catch {
       // Invalid URL: fetch reports it.
     }
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
     return headers;
   }
 
-  function postEvent(event) {
-    return fetch(config.trackUrl, {
+  /** Undefined until read: the worker may have been stopped since the page handed it over. */
+  let deviceToken;
+
+  /**
+   * Keeps the device's FCM token for reports (null forgets it, on logout). The page part calls it
+   * through the OPTIKPI_DEVICE_TOKEN message, after initOptikpiPush gets the token.
+   */
+  function setDeviceToken(token) {
+    const value = typeof token === "string" && token.trim() ? token.trim() : null;
+    deviceToken = value;
+    return withStore(
+      "readwrite",
+      (store) => (value ? store.put(value, "token") : store.delete("token")),
+      DEVICE_DB_NAME,
+      DEVICE_STORE
+    );
+  }
+
+  /** The device's FCM token, or null when the page part hasn't handed one over. */
+  async function readDeviceToken() {
+    if (deviceToken === undefined) {
+      const stored = await withStore("readonly", (store) => store.get("token"), DEVICE_DB_NAME, DEVICE_STORE);
+      if (deviceToken === undefined) deviceToken = typeof stored === "string" ? stored : null;
+    }
+    return deviceToken;
+  }
+
+  async function postEvent(event) {
+    const url = reportUrl();
+    // Read when the report is sent, never kept with it: a resend carries the current token.
+    const token = await readDeviceToken();
+    const body = { trackingId: event.trackingId, status: event.status, platform: "web" };
+    if (token) body.token = token;
+    return fetch(url, {
       method: "POST",
-      headers: trackHeaders(config.trackUrl, origin()),
-      body: JSON.stringify({ trackingId: event.trackingId, status: event.status, platform: "web" }),
+      headers: trackHeaders(url, origin(), config.apiKey),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout?.(POST_TIMEOUT_MS),
+      // The key goes to the report URL only: a redirect elsewhere fails the report instead.
+      ...(config.apiKey ? { redirect: "error" } : {}),
     }).then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
     });
@@ -421,7 +496,9 @@
         return true;
       } catch (error) {
         if (attempt >= delays.length) {
-          console.warn(`[OptikpiPush] ${event.status} tracking failed:`, error?.message ?? error);
+          // With a key, only the error's name: a malformed key may be quoted in a header error.
+          const reason = config.apiKey ? error?.name ?? "Error" : error?.message ?? error;
+          console.warn(`[OptikpiPush] ${event.status} tracking failed:`, reason);
           return false;
         }
         await sleep(delays[attempt]);
@@ -433,16 +510,16 @@
   // interrupts, or that failed every try, goes with the next push, tap or worker start. OptiKPI
   // counts each trackingId + status once, so a resend is safe.
 
-  function withStore(mode, use) {
+  function withStore(mode, use, dbName = DB_NAME, storeName = DB_STORE) {
     return new Promise((resolve, reject) => {
       if (!root.indexedDB) return reject(new Error("IndexedDB unavailable"));
-      const open = root.indexedDB.open(DB_NAME, 1);
-      open.onupgradeneeded = () => open.result.createObjectStore(DB_STORE);
+      const open = root.indexedDB.open(dbName, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(storeName);
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
-        const transaction = db.transaction(DB_STORE, mode);
-        const request = use(transaction.objectStore(DB_STORE));
+        const transaction = db.transaction(storeName, mode);
+        const request = use(transaction.objectStore(storeName));
         transaction.oncomplete = () => {
           db.close();
           resolve(request?.result);
@@ -493,7 +570,7 @@
 
   /** Sends the queued reports once each (no waits: it runs inside another event's lifetime). */
   function flushQueuedEvents() {
-    if (!config.trackUrl) return Promise.resolve();
+    if (!reportUrl()) return Promise.resolve();
     if (flushing) return flushing;
     flushing = withStore("readonly", (store) => store.getAll())
       .then(async (events) => {
@@ -519,7 +596,7 @@
 
   function sendTrackEvent(trackingId, status) {
     const cacheKey = `${status}:${trackingId}`;
-    if (!trackingId || !config.trackUrl || reportedEvents.has(cacheKey)) {
+    if (!trackingId || !reportUrl() || reportedEvents.has(cacheKey)) {
       return Promise.resolve();
     }
     reportedEvents.add(cacheKey);
@@ -740,6 +817,8 @@
     Object.assign(config, {
       debug: Boolean(options.debug),
       trackUrl: options.trackUrl ?? null,
+      apiKey: typeof options.apiKey === "string" && options.apiKey.trim() ? options.apiKey.trim() : null,
+      baseUrl: typeof options.baseUrl === "string" && options.baseUrl.trim() ? options.baseUrl.trim() : null,
       defaultPath: options.defaultPath ?? "/",
       appLinks: options.appLinks ?? {},
       customActionRoutes: options.customActionRoutes ?? {},
@@ -762,6 +841,7 @@
     );
     root.addEventListener("message", (event) => {
       if (event.data?.type === "SKIP_WAITING") root.skipWaiting();
+      if (event.data?.type === "OPTIKPI_DEVICE_TOKEN") event.waitUntil?.(setDeviceToken(event.data.token));
       if (event.data?.type === "OPTIKPI_SHOW_PUSH" && isOptikpiPush(event.data.payload?.data)) {
         debugLog("foreground push", event.data.payload.messageId);
         event.waitUntil(showPush(event.data.payload));
@@ -771,11 +851,13 @@
         event.waitUntil(showPush(event.data.payload, { isTest: true }));
       }
     });
-    debugLog(`service worker SDK ${SDK_VERSION} ready; trackUrl:`, config.trackUrl);
+    // Never the key itself: only whether there is one.
+    debugLog(`service worker SDK ${SDK_VERSION} ready; reports to:`, reportUrl(), config.apiKey ? "(with apiKey)" : "");
   }
 
   const api = {
     init,
+    isKnownContract,
     readPushButtons,
     pushButtonTarget,
     resolveNotificationUrl,
@@ -792,7 +874,10 @@
     tapDetails,
     isFullyDrawnByFirebase,
     trackHeaders,
+    reportUrl,
+    setDeviceToken,
     version: SDK_VERSION,
+    contractVersion: CONTRACT_VERSION,
   };
   root.OptikpiPushSW = api;
   if (typeof module !== "undefined") module.exports = api;
