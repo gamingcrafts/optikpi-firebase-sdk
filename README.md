@@ -102,7 +102,7 @@ clears jsDelivr's copy. So a release costs the customer:
 
 | Platform | To take a release |
 |---|---|
-| Web | Nothing: the service worker loads from jsDelivr. The page part, when it changes: rerun `npm install`, deploy. |
+| Web | Nothing: the service worker loads from jsDelivr. The page part, when it changes: rerun the same `npm install "github:…#js-v0"`, deploy. |
 | Flutter | `flutter pub upgrade optikpi_push`, then a build. |
 | React Native | Rerun the same `npm install "github:…#react-native-v0"`, then a build. |
 | Java Android | `git submodule update --remote`, then a build. |

@@ -55,7 +55,7 @@ git tag -d flutter-v0.4.0 > /dev/null && git reset -q --hard HEAD~1
 
 git push -q origin :refs/tags/flutter-v0.3.0-beta :refs/tags/flutter-v0.2.1
 move flutter-v0.2.0 > /dev/null
-check "deleting the newest tag on the remote takes the channel back" "$(channel flutter-v0)" "$(commit_of flutter-v0.2.0)"
+check "a tag deleted on the remote no longer counts" "$(channel flutter-v0)" "$(commit_of flutter-v0.2.0)"
 git push -q origin flutter-v0.2.1
 
 move flutter-v1.0.0 > /dev/null

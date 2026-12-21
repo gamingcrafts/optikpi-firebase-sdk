@@ -32,7 +32,8 @@ for attempt in 1 2 3 4 5; do
   git fetch -q "$remote" "+refs/heads/$channel:refs/remotes/$remote/$channel" 2>/dev/null || true
   current=$(git rev-parse -q --verify "refs/remotes/$remote/$channel^{commit}" || true)
   # The newest release as the remote lists it, not the local tags: a tag deleted on the remote
-  # (how a bad release is taken back) stays in a checkout, and one made locally was never released.
+  # stays in a checkout, and one made locally was never released. (A bad release is taken back by
+  # moving the channel by hand, never by deleting its tag: README, "Taking a release back".)
   listed=$(git ls-remote --tags --refs "$remote" | awk '{ sub("refs/tags/", "", $2); print $2, $1 }' |
     grep -E "^$channel\.[0-9]+\.[0-9]+ " | sort -V | tail -1 || true)
   if [[ -z $listed ]]; then
