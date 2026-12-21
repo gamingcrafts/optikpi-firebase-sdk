@@ -109,8 +109,9 @@ clears jsDelivr's copy. So a release costs the customer:
 | iOS extension | Xcode → File → Packages → Update to Latest Package Versions, then a build. |
 
 The `js` and `react-native` channels hold their package folder at the root (npm can't install a
-folder of a repository); the others hold the whole repository. To set a channel by hand, run the
-`channels` workflow with the tag.
+folder of a repository); the others hold the whole repository. Running the `channels` workflow
+by hand (with any release tag of the major) sets the channel to the newest release of that major;
+to move it back, see *Taking a release back*.
 
 **A channel never breaks the customer's code.** Within a major:
 
@@ -124,17 +125,47 @@ folder of a repository); the others hold the whole repository. To set a channel 
 A change that needs the customer's code to change goes to the next major (`flutter-v1`), with
 the steps in its `CHANGELOG.md`; apps move channels when they're ready.
 
+**Who may release.** Only the repository's maintainers (today Zahid and Puru) push release tags,
+run the `channels` workflow, or move a channel by hand. A release tag goes on a `master` commit
+whose CI passed; web sites take a `js` release with no deployment of theirs, so this matters most
+there. Never delete or move a released tag: an app or lockfile that pinned it would stop resolving.
+
 **Taking a release back.** A channel always holds the newest release tag of its major on GitHub,
-so running the workflow with an older tag doesn't move it back. Either:
+so running the workflow with an older tag doesn't move it back. Say `js-v0.1.1` is bad: the fix is
+the next patch, `js-v0.1.2` (a revert or a fix). Until it's tagged, a maintainer moves the channel
+back to the last good release, `js-v0.1.0`, by hand from a clone of this repository:
 
-- release the fix or a revert as the next patch (`js-v0.1.2`): safest, and every channel only
-  moves forward; or, faster,
-- delete the bad tag on GitHub (`git push origin :refs/tags/js-v0.1.1`), then run the
-  `channels` workflow with the previous tag (`js-v0.1.0`). The channel goes back to it; for
-  `js`, jsDelivr's copy is cleared too.
+```bash
+CHANNEL=js-v0 GOOD=js-v0.1.0     # the channel, and the release it goes back to
+(                                # a subshell: a failed check stops here, not your shell
+set -e
+[[ $GOOD == "${CHANNEL}".* ]] || { echo "$GOOD is not a release of $CHANNEL"; exit 1; }
+git fetch origin --tags --force
+cur=$(git rev-parse "origin/$CHANNEL")
+case $CHANNEL in
+  js-v* | react-native-v*)       # these channels hold the package folder at their root
+    new=$(git commit-tree "$GOOD^{commit}:${CHANNEL%-v*}" -p "$cur" -m "Roll $CHANNEL back to $GOOD") ;;
+  *)                             # flutter, java-android, ios-extension: the whole repository
+    new=$(git rev-parse "$GOOD^{commit}") ;;
+esac
+git push --force-with-lease="refs/heads/$CHANNEL:$cur" origin "$new:refs/heads/$CHANNEL"
+)
 
-Web sites take a release with no deployment of theirs, so tag a `js` release only from a
-`master` commit whose CI passed. Changes to `move-channel.sh` run
+# js only: clear jsDelivr's copy, so sites get the good release now, not in up to 12 hours.
+for file in optikpi-push-sw.js optikpi-push.js; do
+  curl -fsS "https://purge.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@$CHANNEL/$file"; echo
+done
+```
+
+The lease makes the push fail if the channel moved meanwhile: run it again. The bad tag stays, so
+**any later run of the `channels` workflow for that major moves the channel forward to it again**
+(a re-run, or another release tag of the same major). Tag the fix as the next patch straight away; its
+run moves the channel to the fix. Apps that already built with the bad release get the good one at
+their next update, as in the table above (`flutter pub upgrade optikpi_push`, the same
+`npm install "github:…#react-native-v0"` again, `git submodule update --remote`, Xcode's Update to
+Latest Package Versions); web sites at the service worker's next update check.
+
+Changes to `move-channel.sh` run
 [`move-channel.test.sh`](.github/scripts/move-channel.test.sh) in CI.
 
 A release means: bump the version (`js/package.json`, plus the `SDK_VERSION` / `OPTIKPI_PUSH_VERSION`
