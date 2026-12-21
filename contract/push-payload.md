@@ -206,15 +206,9 @@ Without `apiKey` nothing changes: reports go to `trackUrl` only, with no `Author
 - It is never logged, also not in debug mode.
 - Set by the SDK, it replaces an `Authorization` header from the app's own `trackingHeaders`.
 
-Never use the brand's `data` or `webhook` key as an SDK key: an app or page can be read by anyone
-who has it, and a `data` key lets anyone send customers, deposits and events for the brand. OptiKPI
-has no push-only key scope yet.
-
-**Reports straight to OptiKPI (rule 2) aren't ready.** It hasn't been confirmed that
-`/apigw/ingest/firebase` accepts reports from apps and browsers with an SDK key (the operator's
-server sends it a server-side ingest token today), nor, for web, that it allows the `Authorization`
-header from any site's origin (CORS). Until OptiKPI confirms both and offers a push-only key, apps
-keep a `trackUrl`.
+Use only a narrowly scoped SDK key, never the brand's `data` or `webhook` key (an app or page can be
+read by anyone who has it, and a `data` key would let anyone send customers, deposits and events). **OptiKPI's Firebase ingest route doesn't check the key yet**, so today it labels
+the reports but protects nothing.
 
 ## Shared test data
 

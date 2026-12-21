@@ -117,26 +117,24 @@ From OptiKPI you can get an SDK key and give it to the SDK. Every impression and
 carries `Authorization: Bearer <apiKey>`:
 
 ```js
-OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey: "<your SDK key>" });
-// Without trackUrl, straight to OptiKPI: not ready yet, see below.
+OptikpiPushSW.init({ firebaseConfig, apiKey: "<your SDK key>" });             // reports to OptiKPI
+OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey }); // to your endpoint
 ```
 
 - With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
   straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
-  `https://app.optikpi.com`), once OptiKPI enables that (see below).
+  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
 - Without `apiKey` nothing changes, and `baseUrl` is ignored.
 - The key goes only to that report URL: a redirect fails the report instead of following it. It is never kept with a report waiting
   for a resend (a resend reads it from your config) and never logged, also in debug mode.
 - Only the service worker takes the key: the page part sends no reports. A report URL on another
   origin (OptiKPI's, or yours) must allow the `Authorization` header in its CORS answer;
   `x-sdk-version` is still sent to a same-origin `trackUrl` only.
-- **Never use your brand's `data` or `webhook` key here.** Anything in an app or a web page can be
-  read by whoever has it, and a `data` key lets anyone send customers, deposits and events for your
-  brand. OptiKPI has no push-only key yet; ask OptiKPI which key to use.
-- **Reports straight to OptiKPI aren't ready yet.** It hasn't been confirmed that OptiKPI's ingest
-  route takes reports from apps and browsers with an SDK key, so a report without `trackUrl` may be
-  refused, and then kept for a resend that doesn't get through either. Keep your `trackUrl` until
-  OptiKPI says the route is ready.
+- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
+  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
+  deposits and events for your brand.
+- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
+  labels your reports so they can be checked once the route does.
 
 ## Try it without OptiKPI
 

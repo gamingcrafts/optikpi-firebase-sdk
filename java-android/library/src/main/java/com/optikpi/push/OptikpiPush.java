@@ -131,8 +131,8 @@ public final class OptikpiPush {
       /**
        * OptiKPI SDK key: each report then carries {@code Authorization: Bearer <apiKey>}, sent
        * only to the report URL ({@code trackUrl}, else OptiKPI's ingest URL under
-       * {@link #baseUrl}). Never the brand's data or webhook key; keep {@code trackUrl}, as reports
-       * straight to OptiKPI aren't ready yet. Without it nothing changes.
+       * {@link #baseUrl}). Use a narrowly scoped SDK key, never the brand's data or webhook key.
+       * Without it nothing changes.
        */
       public Builder apiKey(@Nullable String key) { apiKey = key; return this; }
       /**

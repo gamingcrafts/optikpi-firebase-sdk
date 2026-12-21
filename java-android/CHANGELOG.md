@@ -8,8 +8,8 @@
   OptiKPI's ingest URL `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
   `https://app.optikpi.com`). The key is sent only to that URL (the request doesn't follow redirects), is never kept with a
   report waiting for a resend (a resend reads it from the config), and is never logged, also with
-  debug on. Without `apiKey` nothing changes. Never use the brand's `data` or
-  `webhook` key. Reports straight to OptiKPI (no `trackUrl`) aren't ready yet: keep `trackUrl`.
+  debug on. Without `apiKey` nothing changes. Use a narrowly scoped SDK key, never the brand's
+  `data` or `webhook` key; OptiKPI's Firebase ingest route doesn't check the key yet.
 - The SDK key replaces an `Authorization` header from `trackingHeaders`.
 - Reads the payload's optional `contractVersion` (contract/push-payload.md, *Contract version*).
   Absent or blank is version 1, as every push sent so far, so nothing changes for them. A push of a
