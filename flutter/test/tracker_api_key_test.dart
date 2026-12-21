@@ -73,6 +73,12 @@ void main() {
       'https://op.example/t',
     );
     expect(const PushConfig(baseUrl: 'https://b.example').reportUrl, isNull);
+    // A blank trackUrl counts as unset, as in every SDK.
+    expect(
+      const PushConfig(trackUrl: '  ', apiKey: key).reportUrl,
+      'https://app.optikpi.com/apigw/ingest/firebase',
+    );
+    expect(const PushConfig(trackUrl: '').reportUrl, isNull);
     await tracker(const PushConfig(apiKey: key)).track({'analyticsLabel': 't1'}, PushTracker.click);
     expect(server.urls.single, Uri.parse('https://app.optikpi.com/apigw/ingest/firebase'));
   });

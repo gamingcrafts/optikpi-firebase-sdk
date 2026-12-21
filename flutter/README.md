@@ -185,14 +185,15 @@ carries `Authorization: Bearer <apiKey>`:
 
 ```dart
 await OptikpiPush.init(
-  apiKey: '<your SDK key>', // reports to OptiKPI; add trackUrl: to keep your endpoint
+  trackUrl: 'https://your-site.example/api/push/track', // keep it: see below
+  apiKey: '<your SDK key>',
   onOpen: (target) => router.go(target),
 );
 ```
 
 - With `trackUrl`, reports go there as before, now with the key. Without `trackUrl`, they go
   straight to OptiKPI's ingest URL, `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
-  `https://app.optikpi.com`), so you need no tracking endpoint of your own.
+  `https://app.optikpi.com`), once OptiKPI enables that (see below).
 - Without `apiKey` nothing changes, and `baseUrl` is ignored.
 - The key goes only to that report URL: a report with the key doesn't follow redirects (a redirect fails it). It is never kept with a report waiting
   for a resend (a resend reads it from your config) and never logged, also in debug mode.
@@ -203,10 +204,13 @@ await OptikpiPush.init(
   the headers in `OptikpiPushTrackHeaders`. With only `apiKey` set (no `trackUrl`), set those two
   to the report URL and `Authorization: Bearer <apiKey>`, or those impressions aren't reported.
   Taps are reported by the SDK with the key.
-- **Use only a narrowly scoped SDK key, never your brand's `webhook` key.** Anything in an app or a
-  web page can be read by whoever has it.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **Never use your brand's `data` or `webhook` key here.** Anything in an app or a web page can be
+  read by whoever has it, and a `data` key lets anyone send customers, deposits and events for your
+  brand. OptiKPI has no push-only key yet; ask OptiKPI which key to use.
+- **Reports straight to OptiKPI aren't ready yet.** It hasn't been confirmed that OptiKPI's ingest
+  route takes reports from apps and browsers with an SDK key, so a report without `trackUrl` may be
+  refused, and then kept for a resend that doesn't get through either. Keep your `trackUrl` until
+  OptiKPI says the route is ready.
 
 ## Debug and test
 

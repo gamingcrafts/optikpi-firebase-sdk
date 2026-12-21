@@ -73,7 +73,8 @@ abstract final class OptikpiPush {
   /// registers the background handler, routes taps (also the one that launched the app) and
   /// sends reports that failed earlier.
   ///
-  /// [apiKey] is an OptiKPI SDK key (a narrowly scoped one, never the brand's webhook key): each
+  /// [apiKey] is an OptiKPI SDK key (never the brand's `data` or `webhook` key; keep [trackUrl], as
+  /// reports straight to OptiKPI aren't ready yet): each
   /// report then carries `Authorization: Bearer <apiKey>`, sent only to the report URL, which is
   /// [trackUrl] or, without one, `<baseUrl>/apigw/ingest/firebase` ([baseUrl] defaults to
   /// https://app.optikpi.com). Without [apiKey] nothing changes and [baseUrl] is ignored.

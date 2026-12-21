@@ -36,8 +36,9 @@ final class PushConfig {
   /// Where reports go: [trackUrl] when set; else, with an [apiKey], OptiKPI's ingest URL under
   /// [baseUrl]; else nowhere (null).
   String? get reportUrl {
-    final track = trackUrl;
-    if (track != null) return track;
+    // A blank trackUrl counts as unset, as in every SDK.
+    final track = trackUrl?.trim() ?? '';
+    if (track.isNotEmpty) return track;
     final key = apiKey?.trim() ?? '';
     if (key.isEmpty) return null;
     var base = baseUrl?.trim() ?? '';

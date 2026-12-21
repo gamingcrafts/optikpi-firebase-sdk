@@ -408,7 +408,9 @@
    * `baseUrl` (default https://app.optikpi.com); else nowhere (null).
    */
   function reportUrl(options = config) {
-    if (options.trackUrl) return options.trackUrl;
+    // A blank trackUrl counts as unset, as in every SDK.
+    const trackUrl = typeof options.trackUrl === "string" ? options.trackUrl.trim() : "";
+    if (trackUrl) return trackUrl;
     if (!options.apiKey) return null;
     const base = String(options.baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
     return `${base}${INGEST_PATH}`;

@@ -54,6 +54,9 @@ test("with apiKey and no trackUrl, reports go to OptiKPI's ingest URL under base
   );
   assert.equal(reportUrl({ trackUrl: "https://op.example/t", apiKey: KEY, baseUrl: "https://b.example" }), "https://op.example/t");
   assert.equal(reportUrl({ baseUrl: "https://b.example" }), null);
+  // A blank trackUrl counts as unset, as in every SDK.
+  assert.equal(reportUrl({ trackUrl: "  ", apiKey: KEY }), "https://app.optikpi.com/apigw/ingest/firebase");
+  assert.equal(reportUrl({ trackUrl: "", apiKey: null }), null);
   assert.equal(reportHeaders({}).Authorization, undefined);
 
   const { server, tracker } = setup({ apiKey: KEY });

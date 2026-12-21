@@ -2,13 +2,14 @@
 
 ## 0.3.0
 
+- A blank `trackUrl` (empty or spaces) counts as unset, the same in every SDK.
 - Optional `apiKey` and `baseUrl` in `OptikpiPush.init`. With an `apiKey`, every impression and click report
   carries `Authorization: Bearer <apiKey>` and goes to `trackUrl` (as before) or, without one, to
   OptiKPI's ingest URL `<baseUrl>/apigw/ingest/firebase` (`baseUrl` defaults to
   `https://app.optikpi.com`). The key is sent only to that URL (the request doesn't follow redirects), is never kept with a
   report waiting for a resend (a resend reads it from the config), and is never logged, also with
-  debug on. Without `apiKey` nothing changes. Use a narrowly scoped SDK key, never the brand's
-  `webhook` key; OptiKPI's Firebase ingest route doesn't check the key yet.
+  debug on. Without `apiKey` nothing changes. Never use the brand's `data` or
+  `webhook` key. Reports straight to OptiKPI (no `trackUrl`) aren't ready yet: keep `trackUrl`.
 - The SDK key replaces an `Authorization` header from `trackingHeaders`. It is saved with the rest
   of the config for the background isolate, as `trackingHeaders` already are; never in the report
   queue.

@@ -158,6 +158,9 @@ test("trackUrl wins over baseUrl", () => {
   const { sw } = startWorker({});
   assert.equal(sw.reportUrl({ trackUrl: "/t", apiKey: KEY, baseUrl: "https://b.example" }), "/t");
   assert.equal(sw.reportUrl({ trackUrl: null, apiKey: null, baseUrl: "https://b.example" }), null);
+  // A blank trackUrl counts as unset, as in every SDK.
+  assert.equal(sw.reportUrl({ trackUrl: "  ", apiKey: KEY }), "https://app.optikpi.com/apigw/ingest/firebase");
+  assert.equal(sw.reportUrl({ trackUrl: "", apiKey: null }), null);
 });
 
 test("a failed report is kept without the key and resent with the key from config", async () => {

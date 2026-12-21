@@ -22,7 +22,9 @@ const PENDING_PREFIX = "optikpi_push.pending.";
  * `baseUrl` (default https://app.optikpi.com); else nowhere (null).
  */
 export function reportUrl({ trackUrl, apiKey, baseUrl } = {}) {
-  if (trackUrl) return trackUrl;
+  // A blank trackUrl counts as unset, as in every SDK.
+  const track = typeof trackUrl === "string" ? trackUrl.trim() : "";
+  if (track) return track;
   if (!apiKey) return null;
   return `${String(baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, "")}${INGEST_PATH}`;
 }

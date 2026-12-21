@@ -154,6 +154,13 @@ public class PushTrackerReportTest {
   }
 
   @Test
+  public void aBlankTrackUrlCountsAsUnset() {
+    assertEquals("https://app.optikpi.com/apigw/ingest/firebase",
+        new OptikpiPush.Config.Builder().trackUrl("  ").apiKey(KEY).build().reportUrl());
+    assertNull(new OptikpiPush.Config.Builder().trackUrl("").build().reportUrl());
+  }
+
+  @Test
   public void aFailedReportIsKeptWithoutTheKeyAndResentWithIt() throws Exception {
     configure(new OptikpiPush.Config.Builder().trackUrl("https://your-site.example/track").apiKey(KEY));
     answers.add(503);
