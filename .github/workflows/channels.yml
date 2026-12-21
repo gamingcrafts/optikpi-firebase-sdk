@@ -1,0 +1,38 @@
+name: channels
+
+# A release tag moves its channel branch ({platform}-v{major}), the ref apps pin. See README.md,
+# "Releases".
+on:
+  push:
+    tags: ['js-v*', 'flutter-v*', 'react-native-v*', 'java-android-v*', 'ios-extension-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to move its channel to, e.g. flutter-v0.2.1
+        required: true
+
+# No concurrency group: one would keep a single pending run and cancel the rest, dropping
+# releases tagged together. Each run moves its channel to the newest release, pushing with a lease.
+
+permissions:
+  contents: write
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: bash .github/scripts/move-channel.sh "$TAG"
+      # Web pages and service workers load the js channel from jsDelivr, which keeps a branch's
+      # files for up to 12 hours: clear them so the release is served now.
+      - if: startsWith(env.TAG, 'js-v')
+        run: |
+          channel="${TAG%%.*}"
+          for file in optikpi-push-sw.js optikpi-push.js; do
+            curl -fsS --retry 3 "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${channel}/${file}"
+            echo
+          done

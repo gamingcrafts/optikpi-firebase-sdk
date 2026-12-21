@@ -11,7 +11,8 @@ Package `optikpi_push`, Flutter 3.44 or later (Dart 3.12). Built on `firebase_me
 
 ## Add it
 
-Pinned to a release tag `flutter-v{version}` (see [`CHANGELOG.md`](CHANGELOG.md)):
+From the `flutter-v0` channel, which moves to every 0.x release and never breaks your code (see
+[Releases](../README.md#releases)):
 
 ```yaml
 dependencies:
@@ -19,8 +20,12 @@ dependencies:
     git:
       url: https://github.com/gamingcrafts/optikpi-firebase-sdk.git
       path: flutter
-      ref: flutter-v0.2.1
+      ref: flutter-v0
 ```
+
+`pubspec.lock` keeps the release you built with. To take the newest:
+`flutter pub upgrade optikpi_push`, then build. To pin one release, use its tag
+(`ref: flutter-v0.2.1`, see [`CHANGELOG.md`](CHANGELOG.md)).
 
 **Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;
 the build fails at `checkDebugAarMetadata` below it): it also needs core library desugaring in

@@ -24,8 +24,10 @@ The **pop-up (in-app message) SDK**, [`gamingcrafts/optikpi-inapp-sdk`](https://
 is already in customers' apps. This repo copies its shape on purpose:
 
 - one shared contract (`contract/`) plus fixtures that every SDK's tests run;
-- one folder per platform, each versioned and tagged on its own (`{platform}-v{version}`) and
-  pinned by apps to that tag, with nothing published to package registries;
+- one folder per platform, each versioned and tagged on its own (`{platform}-v{version}`), with
+  nothing published to package registries. Unlike the pop-up SDK, apps pin a channel branch
+  (`{platform}-v{major}`) that CI moves to each release, so a release needs no change in the
+  customer's app; within a channel nothing may break their code (README, *Releases*);
 - the same Flutter version and lint rules, a `debug` switch and a `showTest` helper in every SDK.
 
 ## Where the pieces are
