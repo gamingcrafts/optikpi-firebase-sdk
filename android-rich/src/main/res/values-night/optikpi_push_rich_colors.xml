@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="optikpi_push_rich_accent">#FF8D83FC</color>
+  <color name="optikpi_push_rich_muted">#FFA8A8A8</color>
+  <color name="optikpi_push_rich_track">#FF4A4A4C</color>
+</resources>
