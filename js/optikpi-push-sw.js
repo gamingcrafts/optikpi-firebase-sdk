@@ -774,7 +774,7 @@
     );
   }
 
-  /** Never rejects, and doesn't wait when another tab blocks the delete. */
+  /** Best effort: doesn't wait when another tab blocks the delete. */
   function dropDeviceTokenDatabase() {
     return new Promise((resolve) => {
       const request = root.indexedDB?.deleteDatabase("optikpi-push-device");
