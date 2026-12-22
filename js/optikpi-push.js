@@ -207,7 +207,8 @@ export async function logoutOptikpiPush({ serviceWorkerPath = DEFAULT_SERVICE_WO
       // Firebase couldn't be reached: end the subscription below, which stops the token anyway.
     }
   }
-  const registration = await findRegistration(serviceWorkerPath);
+  // The registration init used, so a custom serviceWorkerPath needn't be passed again.
+  const registration = setUp?.registration ?? (await findRegistration(serviceWorkerPath));
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return false;
   return subscription.unsubscribe();
