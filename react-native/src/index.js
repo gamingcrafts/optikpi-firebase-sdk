@@ -65,12 +65,7 @@ const runId = Math.random().toString(36).slice(2, 8);
 
 function getTracker() {
   if (!tracker) {
-    tracker = createTracker({
-      config,
-      platform: Platform.OS,
-      storage: AsyncStorage,
-      deviceToken: () => getFcmToken(getMessaging()),
-    });
+    tracker = createTracker({ config, platform: Platform.OS, storage: AsyncStorage });
   }
   return tracker;
 }

@@ -11,7 +11,6 @@ export const MAX_PENDING = 100;
 /** How long a sent report is remembered, so a re-delivered push isn't reported twice. */
 export const SENT_KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const TIMEOUT_MS = 10000;
-const TOKEN_TIMEOUT_MS = 5000;
 /** Where reports go with an `apiKey` and no `trackUrl`: `<baseUrl>` + this path. */
 export const DEFAULT_BASE_URL = "https://app.optikpi.com";
 const INGEST_PATH = "/apigw/ingest/firebase";
@@ -91,36 +90,8 @@ function keptFields(value) {
   return Object.fromEntries(Object.entries(value).filter(([, text]) => typeof text === "string"));
 }
 
-export function createTracker({
-  config,
-  platform,
-  storage,
-  fetchImpl = fetch,
-  now = Date.now,
-  deviceToken = async () => null,
-}) {
+export function createTracker({ config, platform, storage, fetchImpl = fetch, now = Date.now }) {
   let queue = Promise.resolve();
-
-  /**
-   * The device's current FCM token to report with, or null. Firebase keeps it, so this is quick;
-   * the wait only covers Firebase starting up (on iOS, before APNs has registered the device, it throws).
-   */
-  async function readToken() {
-    let timer;
-    try {
-      const token = await Promise.race([
-        deviceToken(),
-        new Promise((resolve) => {
-          timer = setTimeout(() => resolve(null), TOKEN_TIMEOUT_MS);
-        }),
-      ]);
-      return typeof token === "string" && token ? token : null;
-    } catch {
-      return null;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
 
   function enqueue(work) {
     const next = queue.then(work).catch((error) => warn(`Tracking error: ${error}`));
@@ -129,15 +100,13 @@ export function createTracker({
   }
 
   async function send(id, status, fields) {
-    // Read when the report is sent, never kept with it: a resend carries the current token.
-    const token = await readToken();
     const controller = typeof AbortController === "function" ? new AbortController() : null;
     const timer = controller && setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       const response = await fetchImpl(reportUrl(config), {
         method: "POST",
         headers: reportHeaders(config),
-        body: JSON.stringify({ ...fields, trackingId: id, status, platform, ...(token ? { token } : {}) }),
+        body: JSON.stringify({ ...fields, trackingId: id, status, platform }),
         signal: controller?.signal,
         // The key goes to the report URL only. React Native's fetch ignores this and follows
         // redirects, but Android (OkHttp) drops Authorization on a redirect to another host and

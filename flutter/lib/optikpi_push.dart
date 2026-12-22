@@ -315,8 +315,6 @@ abstract final class OptikpiPush {
   static PushTracker _newTracker(PushConfig config) => PushTracker(
     config: config,
     platform: defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android',
-    // ignore: deprecated_member_use
-    deviceToken: () => FirebaseMessaging.instance.getToken(),
   );
 
   static Future<FlutterLocalNotificationsPlugin> _initPlugin({required bool isForeground}) async {

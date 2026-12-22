@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Impression and click reports no longer carry the device's FCM token (`token`). The token reaches
+  OptiKPI only through the player's profile.
+- Docs: the token doesn't need clearing on logout; `apiKey` is a `webhook` key made for apps.
+
 ## 0.3.0
 
-- Each report carries the device's FCM token as `token` (contract/push-payload.md, *Tracking*), read when the report is sent and never kept with a report waiting for a resend. Without a token (none yet, or Firebase unavailable) the field is left out.
 - A blank `trackUrl` (empty or spaces) counts as unset, the same in every SDK.
 - Optional `apiKey` and `baseUrl` in `OptikpiPush.Config.Builder`. With an `apiKey`, every impression and click report
   carries `Authorization: Bearer <apiKey>` and goes to `trackUrl` (as before) or, without one, to

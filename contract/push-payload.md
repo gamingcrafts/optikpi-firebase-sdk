@@ -162,16 +162,8 @@ The SDK reports each push once per status:
 
 ```
 POST <trackUrl>
-{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios",
-  "token": "<the device's FCM token>" }
+{ "trackingId": "<analyticsLabel>", "status": "impression" | "click", "platform": "web" | "android" | "ios" }
 ```
-
-`token` is the device's FCM registration token, the one the push was sent to, so OptiKPI can check
-a report against the push it sent. It's left out when the SDK has none: on web until the page part
-has run `initOptikpiPush` (it hands the token to the service worker) and after logout; on iOS
-before APNs has registered the device; and in impressions from the iOS Notification Service
-Extension, which can't read the token. The SDK reads it when it sends the report, never keeps it
-with a report waiting for a resend, and doesn't log it.
 
 - **impression**: when the push is shown.
 - **click**: on a tap or a non-dismiss button, **except** when the tap opens the campaign redirect
@@ -192,9 +184,9 @@ once. The endpoint may get the same report more than once.
 ingest token (`Authorization: Bearer …`). The ingest token must stay server-side. OptiKPI counts each
 `trackingId` + `status` once, so retries are safe.
 
-A report body may gain more optional fields later. An endpoint must accept and ignore fields it
-doesn't know, and forward the body as it is: an operator's `trackUrl` that rebuilds the body from
-`trackingId`, `status` and `platform` drops the `token`.
+A report body may gain optional fields later (for example the device's push `token`, for the server
+to check the report against the push it sent). An endpoint must accept and ignore fields it doesn't
+know, and forward the body as it is.
 
 ### SDK key (`apiKey`, optional)
 
@@ -214,8 +206,9 @@ Without `apiKey` nothing changes: reports go to `trackUrl` only, with no `Author
 - It is never logged, also not in debug mode.
 - Set by the SDK, it replaces an `Authorization` header from the app's own `trackingHeaders`.
 
-Use only a narrowly scoped SDK key, never the brand's `data` or `webhook` key (an app or page can be
-read by anyone who has it, and a `data` key would let anyone send customers, deposits and events). **OptiKPI's Firebase ingest route doesn't check the key yet**, so today it labels
+Use a `webhook` key made for apps, separate from the brand's server key, so it can be revoked on its own
+(an app or page can be read by anyone who has it). Never the `data` key: it would let anyone send
+customers, deposits and events. **OptiKPI's Firebase ingest route doesn't check the key yet**, so today it labels
 the reports but protects nothing.
 
 ## Shared test data

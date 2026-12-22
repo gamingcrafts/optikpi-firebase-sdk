@@ -44,7 +44,6 @@ function fakeIndexedDB() {
             };
             const store = {
               getKey: (key) => run(() => (data.has(key) ? key : undefined)),
-              get: (key) => run(() => (data.has(key) ? structuredClone(data.get(key)) : undefined)),
               put: (value, key) => run(() => void data.set(key, structuredClone(value))),
               delete: (key) => run(() => void data.delete(key)),
               count: () => run(() => data.size),
@@ -66,9 +65,10 @@ function fakeIndexedDB() {
  * A worker with `options` passed to init. `responses` are the fetch answers in order (a status,
  * or "throw"); after them every fetch answers 200.
  */
-function startWorker(options, responses = [], indexedDB = fakeIndexedDB()) {
+function startWorker(options, responses = []) {
   const calls = [];
   const logs = [];
+  const indexedDB = fakeIndexedDB();
   let onBackgroundMessage = null;
   const log = (...args) => logs.push(args.map(String).join(" "));
   const context = {
@@ -104,8 +104,7 @@ function startWorker(options, responses = [], indexedDB = fakeIndexedDB()) {
     onBackgroundMessage({ messageId: `m-${trackingId}`, data: { analyticsLabel: trackingId, title: "Hi" } });
   const stored = () => JSON.stringify([...(indexedDB.stores.get("optikpi-push")?.values() ?? [])]);
   const setFetch = (impl) => (context.fetchImpl = impl);
-  const bodies = () => calls.map((call) => JSON.parse(call.init.body));
-  return { calls, logs, push, stored, setFetch, bodies, indexedDB, sw: context.OptikpiPushSW };
+  return { calls, logs, push, stored, setFetch, sw: context.OptikpiPushSW };
 }
 
 test("without apiKey a report has no Authorization header and follows redirects as before", async () => {
@@ -200,44 +199,4 @@ test("an error that quotes the key (a malformed key) isn't logged with it", asyn
   await worker.push("t1");
   assert.ok(worker.logs.some((line) => line.includes("TypeError")), worker.logs.join("\n"));
   assert.equal(worker.logs.some((line) => line.includes(KEY)), false, worker.logs.join("\n"));
-});
-
-// ---------- The device's FCM token in reports ----------
-
-const TOKEN = "fcm-token-of-this-browser";
-
-test("a report carries the device token the page handed over, and none before", async () => {
-  const worker = startWorker({ trackUrl: "/api/push/track" });
-  await worker.push("t1");
-  await worker.sw.setDeviceToken(TOKEN);
-  await worker.push("t2");
-  assert.equal("token" in worker.bodies()[0], false);
-  assert.deepEqual(worker.bodies()[1], { trackingId: "t2", status: "impression", platform: "web", token: TOKEN });
-});
-
-test("logout forgets the token: later reports carry none", async () => {
-  const worker = startWorker({ trackUrl: "/api/push/track", apiKey: KEY });
-  await worker.sw.setDeviceToken(TOKEN);
-  await worker.sw.setDeviceToken(null);
-  await worker.push("t1");
-  assert.equal("token" in worker.bodies()[0], false);
-});
-
-test("the token outlasts the worker: a restarted worker reads it back", async () => {
-  const first = startWorker({ trackUrl: "/api/push/track" });
-  await first.sw.setDeviceToken(TOKEN);
-  const restarted = startWorker({ trackUrl: "/api/push/track" }, [], first.indexedDB);
-  await restarted.push("t1");
-  assert.equal(restarted.bodies()[0].token, TOKEN);
-});
-
-test("a kept report holds no token and is resent with the current one", async () => {
-  const worker = startWorker({ apiKey: KEY }, ["throw", "throw", "throw"]);
-  await worker.sw.setDeviceToken("old-token");
-  await worker.push("t1");
-  assert.equal(worker.stored().includes("token"), false);
-  await worker.sw.setDeviceToken(TOKEN);
-  await worker.push("t2");
-  const resent = worker.bodies().filter((body) => body.trackingId === "t1").at(-1);
-  assert.equal(resent.token, TOKEN);
 });

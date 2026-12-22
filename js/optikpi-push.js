@@ -13,7 +13,7 @@ import { getApps, initializeApp } from "firebase/app";
 import { deleteToken, getMessaging, getToken, isSupported } from "firebase/messaging";
 
 /** Kept equal to optikpi-push-sw.js, package.json, CHANGELOG.md and the release tag (`js-v…`). */
-export const OPTIKPI_PUSH_VERSION = "0.2.0";
+export const OPTIKPI_PUSH_VERSION = "0.2.1";
 const FIREBASE_APP_NAME = "optikpi-push";
 const DEFAULT_SERVICE_WORKER_PATH = "/firebase-messaging-sw.js";
 let setUpPromise = null;
@@ -173,14 +173,7 @@ export async function initOptikpiPush({
   if (!token) {
     throw new Error("No FCM token returned. Check the Firebase config and VAPID key.");
   }
-  sendTokenToWorker(registration, token);
   return token;
-}
-
-/** Hands the token to the service worker, which sends it with each report (null on logout). */
-function sendTokenToWorker(registration, token) {
-  const worker = registration?.active ?? registration?.waiting ?? registration?.installing;
-  worker?.postMessage({ type: "OPTIKPI_DEVICE_TOKEN", token });
 }
 
 /** The registration of the SDK's worker, or undefined when it was never registered. */
@@ -207,9 +200,6 @@ async function findRegistration(serviceWorkerPath) {
  */
 export async function logoutOptikpiPush({ serviceWorkerPath = DEFAULT_SERVICE_WORKER_PATH } = {}) {
   const setUp = await setUpPromise?.catch(() => null);
-  const registration = setUp?.registration ?? (await findRegistration(serviceWorkerPath));
-  // Reports after logout carry no token.
-  sendTokenToWorker(registration, null);
   if (setUp) {
     try {
       return await deleteToken(setUp.messaging);
@@ -217,6 +207,7 @@ export async function logoutOptikpiPush({ serviceWorkerPath = DEFAULT_SERVICE_WO
       // Firebase couldn't be reached: end the subscription below, which stops the token anyway.
     }
   }
+  const registration = await findRegistration(serviceWorkerPath);
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return false;
   return subscription.unsubscribe();

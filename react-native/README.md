@@ -82,8 +82,8 @@ if (await OptikpiPush.requestPermission()) {
   if (token) await api.saveFcmToken(token);
 }
 
-// on logout
-await OptikpiPush.logout();
+// Logout: keep the token, so pushes still reach the device. Only if they should stop:
+// await OptikpiPush.logout();  (and clear the token from the player's profile)
 ```
 
 Taps that arrive before `start`, such as the tap that launched the app, wait and open once
@@ -157,9 +157,9 @@ OptikpiPush.configure({
   the headers in `OptikpiPushTrackHeaders`. With only `apiKey` set (no `trackUrl`), set those two
   to the report URL and `Authorization: Bearer <apiKey>`, or those impressions aren't reported.
   Taps are reported by the SDK with the key.
-- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
-  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
-  deposits and events for your brand.
+- **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
+  own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
+  would let anyone send customers, deposits and events for your brand.
 - **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
   labels your reports so they can be checked once the route does.
 
