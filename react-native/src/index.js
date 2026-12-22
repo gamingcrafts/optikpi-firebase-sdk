@@ -207,7 +207,7 @@ async function getToken() {
   }
 }
 
-/** Call on logout: deletes the player's FCM token, so it stops receiving pushes. */
+/** Optional: deletes the FCM token, so this device stops receiving pushes. */
 async function logout() {
   try {
     await deleteToken(getMessaging());

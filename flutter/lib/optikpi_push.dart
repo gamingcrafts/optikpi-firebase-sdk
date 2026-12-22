@@ -73,8 +73,8 @@ abstract final class OptikpiPush {
   /// registers the background handler, routes taps (also the one that launched the app) and
   /// sends reports that failed earlier.
   ///
-  /// [apiKey] is an OptiKPI SDK key (a narrowly scoped one, never the brand's `data` or `webhook`
-  /// key): each
+  /// [apiKey] is an OptiKPI `webhook` key made for apps, separate from your server's (never the
+  /// `data` key): each
   /// report then carries `Authorization: Bearer <apiKey>`, sent only to the report URL, which is
   /// [trackUrl] or, without one, `<baseUrl>/apigw/ingest/firebase` ([baseUrl] defaults to
   /// https://app.optikpi.com). Without [apiKey] nothing changes and [baseUrl] is ignored.
@@ -86,7 +86,7 @@ abstract final class OptikpiPush {
   /// button links to paths; [customActionRoutes] maps custom button action types to paths.
   /// [trackingHeaders] are added to each report, and the push's [reportFields] (data keys such as
   /// `environment`) to its body. [onNewToken] gets each new FCM token: send it to
-  /// your server while a player is logged in.
+  /// your server (after `logout`, not until the next login).
   ///
   /// The SDK only ever acts on OptiKPI's pushes (those with a tracking id or `optikpiKey`); other
   /// messages and notifications are left to the app. It takes over nothing of the app's unless
@@ -213,9 +213,9 @@ abstract final class OptikpiPush {
     }
   }
 
-  /// Call on logout. Deletes the player's FCM token, so it stops receiving pushes; your server
-  /// should clear the stored token too. Firebase makes a new token later and passes it to
-  /// `onNewToken`: send it to your server only while a player is logged in. True once deleted.
+  /// Optional: call only if pushes should stop on this device. Deletes the FCM token; clear it
+  /// from the player's profile too, and don't send the new one until the next login. True once
+  /// deleted.
   static Future<bool> logout() async {
     try {
       // Ends the token getToken gave (unregister() ends an installation id).

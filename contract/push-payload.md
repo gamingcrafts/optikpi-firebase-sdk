@@ -184,9 +184,8 @@ once. The endpoint may get the same report more than once.
 ingest token (`Authorization: Bearer …`). The ingest token must stay server-side. OptiKPI counts each
 `trackingId` + `status` once, so retries are safe.
 
-A report body may gain optional fields later (for example the device's push `token`, for the server
-to check the report against the push it sent). An endpoint must accept and ignore fields it doesn't
-know, and forward the body as it is.
+A report body may gain optional fields later. An endpoint must accept and ignore fields it doesn't
+know, and forward the body as it is (js 0.2.0 and the 0.3.0 apps also send `token`).
 
 ### SDK key (`apiKey`, optional)
 

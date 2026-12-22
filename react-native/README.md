@@ -83,7 +83,8 @@ if (await OptikpiPush.requestPermission()) {
 }
 
 // Logout: keep the token, so pushes still reach the device. Only if they should stop:
-// await OptikpiPush.logout();  (and clear the token from the player's profile)
+// await OptikpiPush.logout();  (clear the token from the player's profile, and don't send a
+// new one until the next login)
 ```
 
 Taps that arrive before `start`, such as the tap that launched the app, wait and open once

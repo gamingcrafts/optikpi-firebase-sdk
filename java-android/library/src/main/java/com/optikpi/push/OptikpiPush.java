@@ -131,7 +131,7 @@ public final class OptikpiPush {
       /**
        * OptiKPI SDK key: each report then carries {@code Authorization: Bearer <apiKey>}, sent
        * only to the report URL ({@code trackUrl}, else OptiKPI's ingest URL under
-       * {@link #baseUrl}). Use a narrowly scoped SDK key, never the brand's data or webhook key.
+       * {@link #baseUrl}). Use a webhook key made for apps, separate from your server's, never the data key.
        * Without it nothing changes.
        */
       public Builder apiKey(@Nullable String key) { apiKey = key; return this; }
@@ -200,10 +200,9 @@ public final class OptikpiPush {
   }
 
   /**
-   * Call on logout. Deletes the player's FCM token, so it stops receiving pushes; your server
-   * should clear the stored token too. Firebase makes a new token later and passes it to
-   * {@code onNewToken}: send it to your server only while a player is logged in. The callback
-   * gets true once the token is deleted (on the main thread).
+   * Optional: call only if pushes should stop on this device. Deletes the FCM token; clear it from
+   * the player's profile too, and don't send the new one until the next login. The callback gets
+   * true once the token is deleted (on the main thread).
    */
   public static void logout(@Nullable LogoutCallback callback) {
     try {

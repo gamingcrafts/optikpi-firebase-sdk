@@ -91,7 +91,8 @@ it from the player's profile:
 OptikpiPush.logout(isDeleted -> { /* optional */ });
 ```
 
-Firebase later makes a new token and passes it to `onNewToken`.
+Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
+send the new one until the next login.
 
 **5. Your server** saves the token as the player's `android_push_token` in the customer profile
 it sends OptiKPI, and serves `trackUrl`: it forwards the JSON body to

@@ -153,7 +153,8 @@ it from the player's profile:
 await OptikpiPush.logout();
 ```
 
-Firebase later makes a new token and passes it to `onNewToken`.
+Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
+send the new one until the next login.
 
 **4. Your server** saves the token as the player's push token in the customer profile it sends
 OptiKPI.

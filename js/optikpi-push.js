@@ -189,8 +189,8 @@ async function findRegistration(serviceWorkerPath) {
 }
 
 /**
- * Call on logout. Deletes the player's FCM token, so it stops receiving pushes; your server should
- * clear the stored token too. After the next login, initOptikpiPush returns a new token. Resolves
+ * Optional: call only if pushes should stop on this device. Deletes the FCM token; clear it from
+ * the player's profile too. After the next login, initOptikpiPush returns a new token. Resolves
  * with true when a token or subscription was ended.
  *
  * When initOptikpiPush ran on this page, the token is deleted at Firebase as well. Otherwise (a

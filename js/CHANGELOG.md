@@ -8,6 +8,7 @@
 
 ## 0.2.0
 
+- Each report carries the device's FCM token as `token` (contract/push-payload.md, *Tracking*): `initOptikpiPush` hands it to the service worker, which keeps it in its own IndexedDB database (`optikpi-push-device`) and sends it with every report; `logoutOptikpiPush` clears it. It's never kept with a report waiting for a resend.
 - A blank `trackUrl` (empty or spaces) counts as unset, the same in every SDK.
 - Optional `apiKey` and `baseUrl` in `OptikpiPushSW.init`. With an `apiKey`, every impression and click report
   carries `Authorization: Bearer <apiKey>` and goes to `trackUrl` (as before) or, without one, to

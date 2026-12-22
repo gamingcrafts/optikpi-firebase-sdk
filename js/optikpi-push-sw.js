@@ -774,6 +774,15 @@
     );
   }
 
+  /** Never rejects, and doesn't wait when another tab blocks the delete. */
+  function dropDeviceTokenDatabase() {
+    return new Promise((resolve) => {
+      const request = root.indexedDB?.deleteDatabase("optikpi-push-device");
+      if (!request) return resolve();
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    });
+  }
+
   /**
    * Call once, at the top level of your service worker (browsers only register event handlers
    * added during its first run).
@@ -803,7 +812,7 @@
 
     root.addEventListener("install", () => root.skipWaiting());
     // 0.2.0 kept the device token in its own database: remove it.
-    root.addEventListener("activate", () => root.indexedDB?.deleteDatabase("optikpi-push-device"));
+    root.addEventListener("activate", (event) => event.waitUntil(dropDeviceTokenDatabase()));
     root.addEventListener("activate", (event) =>
       event.waitUntil(Promise.all([root.clients.claim(), flushQueuedEvents()]))
     );
