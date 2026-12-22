@@ -83,18 +83,20 @@ instead.
 OptikpiPush.getToken(token -> { if (token != null) sendTokenToYourServer(token); });
 ```
 
-**4. On logout**, delete the token, and have your server clear it:
+**4. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
+If you want them to stop, delete the token and clear
+it from the player's profile:
 
 ```java
 OptikpiPush.logout(isDeleted -> { /* optional */ });
 ```
 
-Firebase later makes a new token and passes it to `onNewToken`: send it to your server only while
-a player is logged in (step 3 sends it again after the next login).
+Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
+send the new one until the next login.
 
 **5. Your server** saves the token as the player's `android_push_token` in the customer profile
-it sends OptiKPI (and clears it on logout), and serves `trackUrl`: it forwards the JSON body as it is
-(its `token` too) to OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
+it sends OptiKPI, and serves `trackUrl`: it forwards the JSON body to
+OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
 Use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
 `reportFields(List.of("environment"))` to copy push data keys into the report's body. Every report
 carries `x-sdk-version: optikpi_push-java-android/{version}`. Each report is kept before it's
@@ -141,9 +143,9 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
 - The key goes only to that report URL: a report with the key doesn't follow redirects (a redirect fails it). It is never kept with a report waiting
   for a resend (a resend reads it from your config) and never logged, also in debug mode.
 - The key replaces an `Authorization` header you add with `trackingHeaders`.
-- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
-  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
-  deposits and events for your brand.
+- **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
+  own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
+  would let anyone send customers, deposits and events for your brand.
 - **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
   labels your reports so they can be checked once the route does.
 

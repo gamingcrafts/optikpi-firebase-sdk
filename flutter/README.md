@@ -145,19 +145,21 @@ if (await OptikpiPush.requestPermission()) {
 }
 ```
 
-**3. On logout**, delete the token, and have your server clear it:
+**3. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
+If you want them to stop, delete the token and clear
+it from the player's profile:
 
 ```dart
 await OptikpiPush.logout();
 ```
 
-Firebase later makes a new token and passes it to `onNewToken`: send it to your server only
-while a player is logged in.
+Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
+send the new one until the next login.
 
 **4. Your server** saves the token as the player's push token in the customer profile it sends
-OptiKPI (and clears it on logout).
+OptiKPI.
 
-**5. Your server** serves `trackUrl`: it forwards the JSON body as it is (its `token` too) to OptiKPI's ingest URL with
+**5. Your server** serves `trackUrl`: it forwards the JSON body to OptiKPI's ingest URL with
 `Authorization: Bearer <ingest token>`. The token stays on the server. `trackingHeaders` adds
 headers your endpoint needs; `reportFields` copies push data keys (such as `environment`) into
 the report's body, also when it's resent. Every report carries `x-sdk-version: optikpi_push-flutter/{version}`.
@@ -208,9 +210,9 @@ await OptikpiPush.init(
   the headers in `OptikpiPushTrackHeaders`. With only `apiKey` set (no `trackUrl`), set those two
   to the report URL and `Authorization: Bearer <apiKey>`, or those impressions aren't reported.
   Taps are reported by the SDK with the key.
-- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
-  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
-  deposits and events for your brand.
+- **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
+  own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
+  would let anyone send customers, deposits and events for your brand.
 - **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
   labels your reports so they can be checked once the route does.
 

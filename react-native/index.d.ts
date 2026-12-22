@@ -14,7 +14,7 @@ export interface PushConfig {
   /**
    * OptiKPI SDK key: each report then carries `Authorization: Bearer <apiKey>` (replacing one in
    * `trackingHeaders`), sent only to the report URL. Never stored with a kept report or logged.
-   * Use a narrowly scoped SDK key, never the brand's data or webhook key. Default null: nothing changes.
+   * Use a webhook key made for apps, separate from your server's, never the data key. Default null: nothing changes.
    */
   apiKey?: string | null;
   /**

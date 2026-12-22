@@ -41,11 +41,10 @@ OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track" });
 ```
 
 ```js
-import { initOptikpiPush, listenForNotificationClicks, logoutOptikpiPush } from "@optikpi/push-web";
+import { initOptikpiPush, listenForNotificationClicks } from "@optikpi/push-web";
 
 listenForNotificationClicks((url) => router.push(url));        // every page load
 const token = await initOptikpiPush({ firebaseConfig, vapidKey }); // after login: send to your server
-await logoutOptikpiPush();                                       // on logout
 ```
 
 All steps and options are in [`js/README.md`](js/README.md).
@@ -62,7 +61,6 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .build());                                                   // Application.onCreate
 
 OptikpiPush.getToken(token -> sendTokenToYourServer(token));     // after login
-OptikpiPush.logout(null);                                        // on logout
 ```
 
 All steps and options are in [`java-android/README.md`](java-android/README.md).
@@ -73,7 +71,6 @@ All steps and options are in [`java-android/README.md`](java-android/README.md).
 await OptikpiPush.init(trackUrl: 'https://your-site.example/api/push/track',
     onOpen: (target) => router.go(target));                     // after Firebase.initializeApp
 final token = await OptikpiPush.getToken();                      // after login
-await OptikpiPush.logout();                                      // on logout
 ```
 
 React Native is the same shape: `OptikpiPush.configure(...)` in `index.js`, `OptikpiPush.start({ onOpen })`
@@ -84,7 +81,7 @@ once navigation is ready. See [`flutter/README.md`](flutter/README.md) and
 ### Your server
 
 For every platform, your server stores the player's push token in the customer profile it sends
-OptiKPI (clearing it on logout), and serves `trackUrl`, forwarding each report to OptiKPI's ingest
+OptiKPI, and serves `trackUrl`, forwarding each report to OptiKPI's ingest
 URL with your ingest token. See [`contract/push-payload.md`](contract/push-payload.md#tracking).
 
 ## Releases

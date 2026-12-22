@@ -65,12 +65,7 @@ const runId = Math.random().toString(36).slice(2, 8);
 
 function getTracker() {
   if (!tracker) {
-    tracker = createTracker({
-      config,
-      platform: Platform.OS,
-      storage: AsyncStorage,
-      deviceToken: () => getFcmToken(getMessaging()),
-    });
+    tracker = createTracker({ config, platform: Platform.OS, storage: AsyncStorage });
   }
   return tracker;
 }
@@ -212,7 +207,7 @@ async function getToken() {
   }
 }
 
-/** Call on logout: deletes the player's FCM token, so it stops receiving pushes. */
+/** Optional: deletes the FCM token, so this device stops receiving pushes. */
 async function logout() {
   try {
     await deleteToken(getMessaging());

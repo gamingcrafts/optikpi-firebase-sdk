@@ -83,20 +83,20 @@ import { listenForNotificationClicks } from "@optikpi/push-web";
 listenForNotificationClicks((url) => router.push(url));
 ```
 
-**4. On logout**, end the browser's push subscription, and have your server clear the token:
+**4. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
+If you want them to stop, call `logoutOptikpiPush` to end
+the browser's push subscription and clear the token from the player's profile. The next
+`initOptikpiPush` returns a token to send again.
 
 ```js
 import { logoutOptikpiPush } from "@optikpi/push-web";
 await logoutOptikpiPush();
 ```
 
-The next `initOptikpiPush` (at the next login) returns a token to send again.
-
 **5. Your server** does two things the browser can't do safely:
 
-- **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI. On
-  logout, clear it.
-- **Tracking** (`trackUrl`): forward the JSON body as it is (its `token` too) to your OptiKPI ingest URL with
+- **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI.
+- **Tracking** (`trackUrl`): forward the JSON body to your OptiKPI ingest URL with
   `Authorization: Bearer <ingest token>`. Keep the token on the server. The body's fields are in
   [`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
   tried again (twice right away, then with the next push or tap), so the endpoint may get the
@@ -139,9 +139,9 @@ OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey }); // 
 - Only the service worker takes the key: the page part sends no reports. A report URL on another
   origin (OptiKPI's, or yours) must allow the `Authorization` header in its CORS answer;
   `x-sdk-version` is still sent to a same-origin `trackUrl` only.
-- **Use only a narrowly scoped SDK key, never your brand's `data` or `webhook` key.** Anything in an
-  app or a web page can be read by whoever has it, and a `data` key would let anyone send customers,
-  deposits and events for your brand.
+- **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
+  own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
+  would let anyone send customers, deposits and events for your brand.
 - **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
   labels your reports so they can be checked once the route does.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Impression and click reports no longer carry the device's FCM token (`token`). The token reaches
+  OptiKPI only through the player's profile. The service worker removes the database 0.2.0 kept the token in.
+- Docs: the token doesn't need clearing on logout; `apiKey` is a `webhook` key made for apps.
+
 ## 0.2.0
 
 - Each report carries the device's FCM token as `token` (contract/push-payload.md, *Tracking*): `initOptikpiPush` hands it to the service worker, which keeps it in its own IndexedDB database (`optikpi-push-device`) and sends it with every report; `logoutOptikpiPush` clears it. It's never kept with a report waiting for a resend.
