@@ -1,6 +1,6 @@
 {
   "name": "@optikpi/push-web",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "OptiKPI web push SDK (Firebase Cloud Messaging)",
   "license": "MIT",
   "private": true,

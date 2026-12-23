@@ -15,7 +15,7 @@
   "use strict";
 
   /** Kept equal to package.json, CHANGELOG.md and the release tag (`js-v…`). */
-  const SDK_VERSION = "0.2.0";
+  const SDK_VERSION = "0.2.1";
   /** The highest payload contract version this SDK reads (contract/push-payload.md). */
   const CONTRACT_VERSION = 1;
   const FIREBASE_VERSION = "12.18.0";
@@ -33,9 +33,6 @@
   const INGEST_PATH = "/apigw/ingest/firebase";
   const DB_NAME = "optikpi-push";
   const DB_STORE = "pendingEvents";
-  /** The device's FCM token, which the page part hands over: its own database, apart from the queue. */
-  const DEVICE_DB_NAME = "optikpi-push-device";
-  const DEVICE_STORE = "device";
 
   const config = {
     debug: false,
@@ -438,43 +435,12 @@
     return headers;
   }
 
-  /** Undefined until read: the worker may have been stopped since the page handed it over. */
-  let deviceToken;
-
-  /**
-   * Keeps the device's FCM token for reports (null forgets it, on logout). The page part calls it
-   * through the OPTIKPI_DEVICE_TOKEN message, after initOptikpiPush gets the token.
-   */
-  function setDeviceToken(token) {
-    const value = typeof token === "string" && token.trim() ? token.trim() : null;
-    deviceToken = value;
-    return withStore(
-      "readwrite",
-      (store) => (value ? store.put(value, "token") : store.delete("token")),
-      DEVICE_DB_NAME,
-      DEVICE_STORE
-    );
-  }
-
-  /** The device's FCM token, or null when the page part hasn't handed one over. */
-  async function readDeviceToken() {
-    if (deviceToken === undefined) {
-      const stored = await withStore("readonly", (store) => store.get("token"), DEVICE_DB_NAME, DEVICE_STORE);
-      if (deviceToken === undefined) deviceToken = typeof stored === "string" ? stored : null;
-    }
-    return deviceToken;
-  }
-
-  async function postEvent(event) {
+  function postEvent(event) {
     const url = reportUrl();
-    // Read when the report is sent, never kept with it: a resend carries the current token.
-    const token = await readDeviceToken();
-    const body = { trackingId: event.trackingId, status: event.status, platform: "web" };
-    if (token) body.token = token;
     return fetch(url, {
       method: "POST",
       headers: trackHeaders(url, origin(), config.apiKey),
-      body: JSON.stringify(body),
+      body: JSON.stringify({ trackingId: event.trackingId, status: event.status, platform: "web" }),
       signal: AbortSignal.timeout?.(POST_TIMEOUT_MS),
       // The key goes to the report URL only: a redirect elsewhere fails the report instead.
       ...(config.apiKey ? { redirect: "error" } : {}),
@@ -510,16 +476,16 @@
   // interrupts, or that failed every try, goes with the next push, tap or worker start. OptiKPI
   // counts each trackingId + status once, so a resend is safe.
 
-  function withStore(mode, use, dbName = DB_NAME, storeName = DB_STORE) {
+  function withStore(mode, use) {
     return new Promise((resolve, reject) => {
       if (!root.indexedDB) return reject(new Error("IndexedDB unavailable"));
-      const open = root.indexedDB.open(dbName, 1);
-      open.onupgradeneeded = () => open.result.createObjectStore(storeName);
+      const open = root.indexedDB.open(DB_NAME, 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(DB_STORE);
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
-        const transaction = db.transaction(storeName, mode);
-        const request = use(transaction.objectStore(storeName));
+        const transaction = db.transaction(DB_STORE, mode);
+        const request = use(transaction.objectStore(DB_STORE));
         transaction.oncomplete = () => {
           db.close();
           resolve(request?.result);
@@ -808,6 +774,15 @@
     );
   }
 
+  /** Best effort: doesn't wait when another tab blocks the delete. */
+  function dropDeviceTokenDatabase() {
+    return new Promise((resolve) => {
+      const request = root.indexedDB?.deleteDatabase("optikpi-push-device");
+      if (!request) return resolve();
+      request.onsuccess = request.onerror = request.onblocked = () => resolve();
+    });
+  }
+
   /**
    * Call once, at the top level of your service worker (browsers only register event handlers
    * added during its first run).
@@ -836,12 +811,13 @@
     root.firebase.messaging().onBackgroundMessage(onBackgroundMessage);
 
     root.addEventListener("install", () => root.skipWaiting());
+    // 0.2.0 kept the device token in its own database: remove it.
+    root.addEventListener("activate", (event) => event.waitUntil(dropDeviceTokenDatabase()));
     root.addEventListener("activate", (event) =>
       event.waitUntil(Promise.all([root.clients.claim(), flushQueuedEvents()]))
     );
     root.addEventListener("message", (event) => {
       if (event.data?.type === "SKIP_WAITING") root.skipWaiting();
-      if (event.data?.type === "OPTIKPI_DEVICE_TOKEN") event.waitUntil?.(setDeviceToken(event.data.token));
       if (event.data?.type === "OPTIKPI_SHOW_PUSH" && isOptikpiPush(event.data.payload?.data)) {
         debugLog("foreground push", event.data.payload.messageId);
         event.waitUntil(showPush(event.data.payload));
@@ -875,7 +851,6 @@
     isFullyDrawnByFirebase,
     trackHeaders,
     reportUrl,
-    setDeviceToken,
     version: SDK_VERSION,
     contractVersion: CONTRACT_VERSION,
   };
