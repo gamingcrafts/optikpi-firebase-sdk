@@ -6,7 +6,7 @@ runs, so the Flutter and React Native SDKs can't change it. This extension can. 
 - adds the banner (`bannerImageUrl`, else the first carousel image, else `imageUrl`) as the
   notification's image;
 - puts the timer label or the progress text bar (`▰▰▰▰▰▰▱▱▱▱ 60%`) under the body;
-- reports the impression to your `trackUrl`, so pushes that are never tapped are counted too.
+- reports the impression (to OptiKPI, or to your `trackUrl`), so pushes that are never tapped are counted too.
 
 Taps still go through the SDK (`onMessageOpenedApp`), which reports the click and opens the
 target. iOS can't add per-push buttons; buttons need categories registered ahead of time.
@@ -33,16 +33,22 @@ target. iOS can't add per-push buttons; buttons need categories registered ahead
    To take a newer release: **File → Packages → Update to Latest Package Versions**, then build.
    (Without the package, copying [`NotificationService.swift`](NotificationService.swift) over the
    generated one still works, but every release means copying it again.)
-3. In the extension's `Info.plist`, add your tracking URL (the same `trackUrl` you pass to
-   `OptikpiPush.init`):
+3. In the extension's `Info.plist`, add where to report and your SDK key (the extension
+   doesn't take `apiKey`):
 
    ```xml
    <key>OptikpiPushTrackUrl</key>
-   <string>https://your-site.example/api/push/track</string>
+   <string>https://app.optikpi.com/apigw/ingest/firebase</string>
+   <key>OptikpiPushTrackHeaders</key>
+   <dict>
+     <key>Authorization</key>
+     <string>Bearer YOUR_SDK_KEY</string>
+   </dict>
    ```
 
-   Leave it out to skip impression reports from the extension. If your endpoint needs headers
-   (the app's `trackingHeaders`), add them too:
+   Leave the URL out to skip impression reports from the extension. If you set `trackUrl` in the
+   app, use that URL here instead, with the headers your endpoint needs (the app's
+   `trackingHeaders`):
 
    ```xml
    <key>OptikpiPushTrackHeaders</key>

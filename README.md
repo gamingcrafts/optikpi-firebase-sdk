@@ -8,11 +8,11 @@ behaves the same everywhere.
 
 | Platform | Folder | Status | Channel apps pin | Latest release |
 |---|---|---|---|---|
-| Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.1.0` |
-| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.2.1` |
-| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.2.1` |
-| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.2.1` |
-| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | |
+| Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.2.1` |
+| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.3.1` |
+| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.3.1` |
+| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.3.1` |
+| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | `ios-extension-v0.1.0` |
 
 ## What's in the repo
 
@@ -37,7 +37,7 @@ behaves the same everywhere.
 ```js
 // /firebase-messaging-sw.js
 importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
-OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track" });
+OptikpiPushSW.init({ firebaseConfig, apiKey: "<your SDK key>" }); // reports to OptiKPI
 ```
 
 ```js
@@ -56,7 +56,7 @@ git submodule), then:
 
 ```java
 OptikpiPush.init(this, new OptikpiPush.Config.Builder()
-    .trackUrl("https://your-site.example/api/push/track")
+    .apiKey("<your SDK key>")                                     // reports to OptiKPI
     .onOpen((activity, target) -> router.open(activity, target))
     .build());                                                   // Application.onCreate
 
@@ -68,7 +68,7 @@ All steps and options are in [`java-android/README.md`](java-android/README.md).
 ### Flutter and React Native
 
 ```dart
-await OptikpiPush.init(trackUrl: 'https://your-site.example/api/push/track',
+await OptikpiPush.init(apiKey: '<your SDK key>',
     onOpen: (target) => router.go(target));                     // after Firebase.initializeApp
 final token = await OptikpiPush.getToken();                      // after login
 ```
@@ -81,8 +81,9 @@ once navigation is ready. See [`flutter/README.md`](flutter/README.md) and
 ### Your server
 
 For every platform, your server stores the player's push token in the customer profile it sends
-OptiKPI, and serves `trackUrl`, forwarding each report to OptiKPI's ingest
-URL with your ingest token. See [`contract/push-payload.md`](contract/push-payload.md#tracking).
+OptiKPI. It needs nothing for reports (the iOS extension takes the key in its `Info.plist`): with `apiKey` (a `webhook` key made for your apps, never the
+`data` key) the SDK sends them straight to OptiKPI. To have them pass through your server instead,
+set `trackUrl` and forward each report to OptiKPI's ingest URL with your key. See [`contract/push-payload.md`](contract/push-payload.md#tracking).
 
 ## Releases
 

@@ -29,7 +29,7 @@ npm install @react-native-firebase/app @react-native-firebase/messaging @notifee
 
 The lockfile keeps the release you built with. To take the newest, run the first command again,
 then build. To pin one release, copy the `react-native` folder from its tag
-(`react-native-v0.2.1`, see [`CHANGELOG.md`](CHANGELOG.md)) into the app and
+(`react-native-v0.3.1`, see [`CHANGELOG.md`](CHANGELOG.md)) into the app and
 `npm install ./vendor/optikpi-push`.
 
 Set up React Native Firebase first ([rnfirebase.io](https://rnfirebase.io)).
@@ -41,7 +41,8 @@ its name as `androidSmallIcon`; the default `ic_launcher` shows as a grey square
 and upload your APNs key to Firebase. Leave `messaging_ios_foreground_presentation_options` out
 of `firebase.json`: the SDK draws foreground pushes itself, and iOS would show them twice. For
 pictures, the timer and progress lines and impression reports on pushes iOS draws itself, add the
-[Notification Service Extension](../ios-notification-service).
+[Notification Service Extension](../ios-notification-service) (it needs your SDK key in its
+`Info.plist`).
 
 ## Integrate
 
@@ -52,10 +53,9 @@ the background with no screen mounted:
 import { OptikpiPush } from "@optikpi/push-react-native";
 
 OptikpiPush.configure({
-  trackUrl: "https://api.example.com/push/track", // your endpoint that forwards to OptiKPI
+  apiKey: "<your SDK key>",                        // reports go to OptiKPI: see SDK key below
   appLinks: { deposit: "/wallet/deposit" },        // deeplink button value "app://deposit"
   customActionRoutes: { wallet: "/wallet" },       // button action { type: "custom" }
-  trackingHeaders: { "x-api-key": "…" },
   reportFields: ["environment"],                   // push data keys sent with each report
   androidSmallIcon: "ic_notification",
   registerBackgroundHandlers: true,                // see below
