@@ -16,7 +16,7 @@ git submodule add -b java-android-v0 https://github.com/gamingcrafts/optikpi-fir
 ```
 
 To take the newest release: `git submodule update --remote third_party/optikpi-firebase-sdk`,
-commit, build. To pin one release, check out its tag (`java-android-v0.2.1`, see
+commit, build. To pin one release, check out its tag (`java-android-v0.3.1`, see
 [`CHANGELOG.md`](CHANGELOG.md)) instead.
 
 Then:
@@ -97,7 +97,8 @@ send the new one until the next login.
 **5. Your server** saves the token as the player's `android_push_token` in the customer profile
 it sends OptiKPI. Reports need nothing from it. Only if you set `trackUrl`, it forwards the JSON body to
 OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
-Use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
+
+However reports are sent: use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
 `reportFields(List.of("environment"))` to copy push data keys into the report's body. Every report
 carries `x-sdk-version: optikpi_push-java-android/{version}`. Each report is kept before it's
 sent, so it survives Android ending the process; one that fails (no network, server down) is sent

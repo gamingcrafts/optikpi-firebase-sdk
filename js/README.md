@@ -38,7 +38,7 @@ If your Content Security Policy limits scripts, allow `https://cdn.jsdelivr.net`
 `https://www.gstatic.com` (where the worker loads Firebase from).
 
 To pin one release instead: import the worker from
-`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.1.0/js/optikpi-push-sw.js`
+`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.2.1/js/optikpi-push-sw.js`
 (a tag holds the whole repository, hence `/js/`) and copy `js/optikpi-push.js` from that tag
 into your source.
 

@@ -8,11 +8,11 @@ behaves the same everywhere.
 
 | Platform | Folder | Status | Channel apps pin | Latest release |
 |---|---|---|---|---|
-| Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.1.0` |
-| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.2.1` |
-| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.2.1` |
-| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.2.1` |
-| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | |
+| Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.2.1` |
+| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.3.1` |
+| Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.3.1` |
+| React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.3.1` |
+| iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | `ios-extension-v0.1.0` |
 
 ## What's in the repo
 
@@ -81,7 +81,7 @@ once navigation is ready. See [`flutter/README.md`](flutter/README.md) and
 ### Your server
 
 For every platform, your server stores the player's push token in the customer profile it sends
-OptiKPI. It needs nothing for reports: with `apiKey` (a `webhook` key made for your apps, never the
+OptiKPI. It needs nothing for reports (the iOS extension takes the key in its `Info.plist`): with `apiKey` (a `webhook` key made for your apps, never the
 `data` key) the SDK sends them straight to OptiKPI. To have them pass through your server instead,
 set `trackUrl` and forward each report to OptiKPI's ingest URL with your key. See [`contract/push-payload.md`](contract/push-payload.md#tracking).
 

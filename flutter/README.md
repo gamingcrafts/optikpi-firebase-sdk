@@ -25,7 +25,7 @@ dependencies:
 
 `pubspec.lock` keeps the release you built with. To take the newest:
 `flutter pub upgrade optikpi_push`, then build. To pin one release, use its tag
-(`ref: flutter-v0.2.1`, see [`CHANGELOG.md`](CHANGELOG.md)).
+(`ref: flutter-v0.3.1`, see [`CHANGELOG.md`](CHANGELOG.md)).
 
 **Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;
 the build fails at `checkDebugAarMetadata` below it): it also needs core library desugaring in
@@ -49,7 +49,8 @@ and, for the action buttons, this receiver inside `<application>` in
 **iOS**: enable the Push Notifications capability and Background Modes → Remote notifications,
 and upload your APNs key to Firebase. For pictures, the timer and progress lines and impression
 reports on pushes iOS draws itself, add the
-[Notification Service Extension](../ios-notification-service).
+[Notification Service Extension](../ios-notification-service) (it needs your SDK key in its
+`Info.plist`).
 
 In `ios/Runner/AppDelegate.swift`, let flutter_local_notifications receive foreground pushes and
 taps (its iOS setup), before `GeneratedPluginRegistrant.register(with: self)`:
@@ -160,7 +161,9 @@ send the new one until the next login.
 OptiKPI.
 
 **5. Only if you set `trackUrl`** (reports otherwise go straight to OptiKPI), your server forwards the JSON body to OptiKPI's ingest URL with
-`Authorization: Bearer <ingest token>`. The token stays on the server. `trackingHeaders` adds
+`Authorization: Bearer <ingest token>`. The token stays on the server.
+
+However reports are sent: `trackingHeaders` adds
 headers your endpoint needs; `reportFields` copies push data keys (such as `environment`) into
 the report's body, also when it's resent. Every report carries `x-sdk-version: optikpi_push-flutter/{version}`.
 A report that fails (no network, server down) is kept and sent again after the next report that
