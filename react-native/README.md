@@ -52,10 +52,9 @@ the background with no screen mounted:
 import { OptikpiPush } from "@optikpi/push-react-native";
 
 OptikpiPush.configure({
-  trackUrl: "https://api.example.com/push/track", // your endpoint that forwards to OptiKPI
+  apiKey: "<your SDK key>",                        // reports go to OptiKPI: see SDK key below
   appLinks: { deposit: "/wallet/deposit" },        // deeplink button value "app://deposit"
   customActionRoutes: { wallet: "/wallet" },       // button action { type: "custom" }
-  trackingHeaders: { "x-api-key": "…" },
   reportFields: ["environment"],                   // push data keys sent with each report
   androidSmallIcon: "ic_notification",
   registerBackgroundHandlers: true,                // see below

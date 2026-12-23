@@ -73,7 +73,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await OptikpiPush.init(
-    trackUrl: 'https://your-site.example/api/push/track', // your server, step 5
+    apiKey: '<your SDK key>',                             // reports go to OptiKPI: see SDK key below
     appLinks: {'deposit': '/wallet/deposit'},             // app://deposit button links
     customActionRoutes: {'wallet': '/wallet'},            // custom button actions
     onOpen: (target) => router.go(target),                // a path or an http(s) URL
@@ -159,7 +159,7 @@ send the new one until the next login.
 **4. Your server** saves the token as the player's push token in the customer profile it sends
 OptiKPI.
 
-**5. Your server** serves `trackUrl`: it forwards the JSON body to OptiKPI's ingest URL with
+**5. Only if you set `trackUrl`** (reports otherwise go straight to OptiKPI), your server forwards the JSON body to OptiKPI's ingest URL with
 `Authorization: Bearer <ingest token>`. The token stays on the server. `trackingHeaders` adds
 headers your endpoint needs; `reportFields` copies push data keys (such as `environment`) into
 the report's body, also when it's resent. Every report carries `x-sdk-version: optikpi_push-flutter/{version}`.

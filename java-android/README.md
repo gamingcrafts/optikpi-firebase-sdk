@@ -36,7 +36,7 @@ dependencies { implementation(project(":optikpi-push")) }
 
 ```java
 OptikpiPush.init(this, new OptikpiPush.Config.Builder()
-    .trackUrl("https://your-site.example/api/push/track")  // your server, step 5
+    .apiKey("<your SDK key>")                             // reports go to OptiKPI: see SDK key below
     .smallIcon(R.drawable.ic_stat_notification)           // white on transparent; default: a bell
     .launchActivity(MainActivity.class)                   // defaults to the launcher activity
     .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit button links
@@ -95,7 +95,7 @@ Firebase later makes a new token and passes it to `onNewToken`: if you deleted t
 send the new one until the next login.
 
 **5. Your server** saves the token as the player's `android_push_token` in the customer profile
-it sends OptiKPI, and serves `trackUrl`: it forwards the JSON body to
+it sends OptiKPI. Reports need nothing from it. Only if you set `trackUrl`, it forwards the JSON body to
 OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
 Use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
 `reportFields(List.of("environment"))` to copy push data keys into the report's body. Every report
