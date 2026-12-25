@@ -15,7 +15,7 @@
   "use strict";
 
   /** Kept equal to package.json, CHANGELOG.md and the release tag (`js-v…`). */
-  const SDK_VERSION = "0.2.1";
+  const SDK_VERSION = "0.3.0";
   /** The highest payload contract version this SDK reads (contract/push-payload.md). */
   const CONTRACT_VERSION = 1;
   const FIREBASE_VERSION = "12.18.0";
@@ -161,6 +161,7 @@
 
   function getUrlFromPayload(payload) {
     const candidates = [
+      payload.data?.webUrl, // The web landing page, when it differs from the apps' `url`.
       payload.data?.url,
       payload.data?.click_action,
       payload.fcmOptions?.link,

@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared payload cases (see ../push-payload.md). Every push SDK's tests read this file and must give the same answers. Platform-only fields (Android's ctaLink, notification_id; web's fcmOptions.link) are tested in each SDK's own tests.",
+  "$comment": "Shared payload cases (see ../push-payload.md). Every push SDK's tests read this file and must give the same answers. Platform-only fields (Android's ctaLink, notification_id; web's fcmOptions.link, webUrl) are tested in each SDK's own tests.",
 
   "buttons": [
     {
