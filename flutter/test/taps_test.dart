@@ -47,6 +47,11 @@ void main() {
     expect(server.sent, ['impression_t1', 'click_t1']);
   });
 
+  test('a tap opens the screen an app link names, and counts as a click', () async {
+    expect(await tap({'analyticsLabel': 't1', 'url': 'app://deposit'}), '/wallet/deposit');
+    expect(server.sent, ['impression_t1', 'click_t1']);
+  });
+
   test('a tap on the campaign link is not counted as a click again', () async {
     final target = await tap({'analyticsLabel': 't1', 'clickLink': 'https://r.example/x'});
     expect(target, 'https://r.example/x');

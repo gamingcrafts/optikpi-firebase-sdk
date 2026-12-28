@@ -33,6 +33,12 @@ test("a tap opens the tap target and counts as impression and click", async () =
   assert.deepEqual(server.sent, ["impression_t1", "click_t1"]);
 });
 
+test("a tap opens the screen an app link names, and counts as a click", async () => {
+  const { target, server } = await tap({ analyticsLabel: "t1", url: "app://deposit" });
+  assert.equal(target, "/wallet/deposit");
+  assert.deepEqual(server.sent, ["impression_t1", "click_t1"]);
+});
+
 test("a tap on the campaign link isn't counted as a click again", async () => {
   const { target, server } = await tap({ analyticsLabel: "t1", clickLink: "https://r.example/x" });
   assert.equal(target, "https://r.example/x");

@@ -86,6 +86,18 @@ public class ContractFixturesTest {
   }
 
   @Test
+  public void tapAppLinks() throws Exception {
+    JSONObject section = cases().getJSONObject("tapAppLinks");
+    Map<String, String> appLinks = stringMap(section.getJSONObject("appLinks"));
+    JSONArray all = section.getJSONArray("cases");
+    for (int i = 0; i < all.length(); i++) {
+      JSONObject testCase = all.getJSONObject(i);
+      String target = testCase.getString("target");
+      assertEquals(target, expectedString(testCase), PushPayload.resolveAppLink(target, appLinks));
+    }
+  }
+
+  @Test
   public void trackTapClick() throws Exception {
     JSONArray all = cases().getJSONArray("trackTapClick");
     for (int i = 0; i < all.length(); i++) {

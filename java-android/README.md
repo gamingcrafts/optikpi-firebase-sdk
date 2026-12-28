@@ -39,7 +39,7 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .trackUrl("https://your-site.example/api/push/track")  // your server, step 5
     .smallIcon(R.drawable.ic_stat_notification)           // white on transparent; default: a bell
     .launchActivity(MainActivity.class)                   // defaults to the launcher activity
-    .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit button links
+    .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit links (push or button)
     .customActionRoutes(Map.of("wallet", "/wallet"))      // custom button actions
     .onOpen((activity, target) -> router.open(activity, target))  // a path or an http(s) URL
     .onNewToken(token -> sendTokenToYourServer(token))

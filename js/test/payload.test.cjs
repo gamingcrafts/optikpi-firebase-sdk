@@ -137,3 +137,18 @@ test("a styled push isn't left to Firebase's own drawing", () => {
   assert.equal(sw.isFullyDrawnByFirebase({ data: { notification_type: "timer", timer_end_at: "1767225600" } }), false);
   assert.equal(sw.isFullyDrawnByFirebase({ data: {} }), true);
 });
+
+test("the web landing page (data.webUrl) wins over the apps' url and counts as a click", () => {
+  const link = "https://r.example/x";
+  const web = "https://x.example/web";
+  const target = (data) => sw.getUrlFromPayload({ data, fcmOptions: { link } });
+  assert.equal(target({ webUrl: web, url: "https://x.example/app", clickLink: link }), web);
+  assert.equal(target({ webUrl: web }), web);
+  assert.equal(target({ webUrl: " ", url: "/games" }), "/games");
+  assert.equal(target({ webUrl: "javascript:alert(1)", url: "/games" }), "/games");
+  // Not an http(s) URL: `url` is used instead.
+  assert.equal(target({ webUrl: "myapp://promo", url: "/games" }), "/games");
+  assert.equal(target({ webUrl: "www.x.example/promo", url: "/games" }), "/games");
+  assert.equal(target({ webUrl: "https//x.example/web", url: "/games" }), web);
+  assert.equal(sw.shouldTrackPushClick({ data: { webUrl: web }, fcmOptions: { link } }), true);
+});

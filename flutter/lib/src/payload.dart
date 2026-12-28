@@ -325,6 +325,13 @@ abstract final class PushPayload {
     }
   }
 
+  /// A tap [target] with `app://<name>` mapped through [appLinks]; anything else, or an unknown
+  /// name, as it is.
+  static String? resolveAppLink(String? target, Map<String, String> appLinks) =>
+      target != null && target.toLowerCase().startsWith('app://')
+      ? _deepLinkTarget(target, appLinks) ?? target
+      : target;
+
   static String? _deepLinkTarget(String link, Map<String, String> appLinks) {
     if (link.isEmpty || !isSafeTarget(link)) return null;
     if (link.startsWith('/') || isWebUrl(link)) return link;
