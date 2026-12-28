@@ -65,7 +65,7 @@ unknown layout version drawn as a plain push, one renderer per platform. Until t
 | `bannerImageUrl` | The large banner image (Chrome/Edge show it expanded; Safari ignores it). |
 | `carousel` | JSON string `{"transition": …, "images": ["https://…", …]}`. Web shows the first http(s) image. |
 | `buttons` | JSON string, array of buttons (below). Browsers show at most `Notification.maxActions` (often 2; Safari 0). |
-| `url` | Where a tap goes. A path on the operator's site or an http(s) URL. |
+| `url` | Where a tap goes. A path on the operator's site or app, an http(s) URL, or `app://<name>`. |
 | `webUrl` | Web only: where a tap goes on the web when it differs from the apps' `url`. An http(s) URL. Android and iOS ignore it. |
 | `clickLink` | OptiKPI's campaign redirect link (data-only pushes). It records the click itself. |
 | `ctaLink` | Older name of `clickLink` (Android). |
@@ -82,6 +82,11 @@ the app, so it isn't drawn twice.
 **Tap target**, first one present: `data.webUrl` (web), `data.url`, `data.click_action`, `fcmOptions.link` (web),
 `data.clickLink`, `data.ctaLink` (Android). Web then tries the first URL in the body, else its
 `defaultPath`, and fixes sender typos like `https//host`; Android just opens the app.
+
+A target `app://<name>` is mapped through the operator's `appLinks`, as for a `deeplink` button. A
+name that isn't in `appLinks` is left as it is: the app's open handler gets `app://<name>`, and the
+web opens its `defaultPath`. SDKs before web 0.3.0 and Java, Flutter and React Native 0.4.0 map it
+for buttons only.
 
 A target the SDKs never open, from a tap or a button, is skipped (a tap then tries the next
 field): one starting with `//` or `\`, or with the scheme `javascript`, `data`, `vbscript`,
@@ -214,5 +219,5 @@ the reports but protects nothing.
 ## Shared test data
 
 [`fixtures/payload-cases.json`](fixtures/payload-cases.json) has the cases every SDK's tests run:
-buttons, button targets, tap target, whether a tap counts as a click, tracking id, whether a
+buttons, button targets, tap target, `app://` tap targets, whether a tap counts as a click, tracking id, whether a
 push is OptiKPI's, carousel image and push style. A change to this contract updates them too.

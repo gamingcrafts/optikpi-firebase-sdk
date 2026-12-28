@@ -29,6 +29,13 @@ test("contract: tap target", () => {
   }
 });
 
+test("contract: app links as a tap target", () => {
+  const { appLinks, cases: linkCases } = cases.tapAppLinks;
+  for (const { target, expected } of linkCases) {
+    assert.equal(payload.resolveAppLink(target, appLinks), expected, target);
+  }
+});
+
 test("contract: whether a tap counts as a click", () => {
   for (const { name, data, expected } of cases.trackTapClick) {
     assert.equal(payload.shouldTrackTapClick(data), expected, name);

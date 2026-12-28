@@ -421,6 +421,17 @@ public final class PushPayload {
     }
   }
 
+  /**
+   * A tap target with `app://<name>` mapped through {@code appLinks}; anything else, or an unknown
+   * name, as it is.
+   */
+  @Nullable
+  static String resolveAppLink(@Nullable String target, @NonNull Map<String, String> appLinks) {
+    if (target == null || !target.toLowerCase(Locale.ROOT).startsWith("app://")) return target;
+    String mapped = deepLinkTarget(target, appLinks);
+    return mapped != null ? mapped : target;
+  }
+
   @Nullable
   private static String deepLinkTarget(@NonNull String link, @NonNull Map<String, String> appLinks) {
     if (link.isEmpty()) return null;

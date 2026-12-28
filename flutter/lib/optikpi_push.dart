@@ -83,7 +83,7 @@ abstract final class OptikpiPush {
   /// token. [onOpen] opens a tap's target, a path of your app or an http(s) URL; without it
   /// http(s) URLs open in the browser and paths are ignored. A tap that launched the app reaches
   /// [onOpen] after the first frame, so your router is ready. [appLinks] maps `app://<name>`
-  /// button links to paths; [customActionRoutes] maps custom button action types to paths.
+  /// links (a push's or a button's) to paths; [customActionRoutes] maps custom button action types to paths.
   /// [trackingHeaders] are added to each report, and the push's [reportFields] (data keys such as
   /// `environment`) to its body. [onNewToken] gets each new FCM token: send it to
   /// your server (after `logout`, not until the next login).

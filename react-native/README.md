@@ -53,7 +53,7 @@ import { OptikpiPush } from "@optikpi/push-react-native";
 
 OptikpiPush.configure({
   trackUrl: "https://api.example.com/push/track", // your endpoint that forwards to OptiKPI
-  appLinks: { deposit: "/wallet/deposit" },        // deeplink button value "app://deposit"
+  appLinks: { deposit: "/wallet/deposit" },        // app://deposit links (push or button)
   customActionRoutes: { wallet: "/wallet" },       // button action { type: "custom" }
   trackingHeaders: { "x-api-key": "…" },
   reportFields: ["environment"],                   // push data keys sent with each report

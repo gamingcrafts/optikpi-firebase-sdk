@@ -5,6 +5,8 @@
 - A tap opens `data.webUrl` first when the push has one: the web landing page, for a push whose
   web and app pages differ. Without it (or with one that isn't an http(s) URL) nothing changes:
   `data.url` and the other targets are tried as before. The click is reported as for `data.url`.
+- A tap on a push whose target is `app://<name>` opens that name's page from `appLinks`, as a button
+  does. A name that isn't there still opens `defaultPath`.
 
 ## 0.2.1
 

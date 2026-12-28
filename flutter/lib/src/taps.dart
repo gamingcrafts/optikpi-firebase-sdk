@@ -45,7 +45,7 @@ TapResult handleTap({
       isClick = true;
     }
   } else {
-    target = PushPayload.tapTarget(data);
+    target = PushPayload.resolveAppLink(PushPayload.tapTarget(data), config.appLinks);
     isClick = PushPayload.shouldTrackTapClick(data);
   }
   final reports = Future.wait([

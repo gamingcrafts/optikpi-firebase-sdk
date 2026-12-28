@@ -64,6 +64,18 @@
     { "data": {}, "expected": null }
   ],
 
+  "tapAppLinks": {
+    "appLinks": { "deposit": "/wallet/deposit" },
+    "cases": [
+      { "target": "app://Deposit", "expected": "/wallet/deposit" },
+      { "target": "app://unknown", "expected": "app://unknown" },
+      { "target": "app://constructor", "expected": "app://constructor" },
+      { "target": "/games", "expected": "/games" },
+      { "target": "https://x.example/a", "expected": "https://x.example/a" },
+      { "target": "myapp://promo", "expected": "myapp://promo" }
+    ]
+  },
+
   "trackTapClick": [
     { "name": "the campaign redirect records the click itself", "data": { "clickLink": "https://r.example/x" }, "expected": false },
     { "name": "url wins over the redirect", "data": { "url": "/games", "clickLink": "https://r.example/x" }, "expected": true },

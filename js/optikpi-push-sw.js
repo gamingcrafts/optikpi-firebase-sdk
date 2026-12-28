@@ -108,6 +108,12 @@
     }
   }
 
+  /** A tap target with `app://<name>` mapped through `appLinks`; anything else, or an unknown name, as it is. */
+  function resolveAppLink(target, appLinks) {
+    const name = /^app:\/\/([^/?#]+)/i.exec(target)?.[1].toLowerCase();
+    return name && Object.prototype.hasOwnProperty.call(appLinks, name) ? appLinks[name] : target;
+  }
+
   function customActionTarget(customData, customActionRoutes) {
     const type = customData.type?.trim() ?? "";
     if (type === "openHtmlLink") {
@@ -147,7 +153,7 @@
     const raw = pathOrUrl && String(pathOrUrl).trim();
     if (!raw) return fallback;
 
-    const normalized = normalizeExternalUrl(raw);
+    const normalized = normalizeExternalUrl(resolveAppLink(raw, config.appLinks));
     try {
       const url = /^https?:\/\//i.test(normalized)
         ? new URL(normalized)
@@ -840,6 +846,7 @@
     readPushButtons,
     pushButtonTarget,
     resolveNotificationUrl,
+    resolveAppLink,
     getUrlFromPayload,
     shouldTrackPushClick,
     getTrackingIdFromPayload,
