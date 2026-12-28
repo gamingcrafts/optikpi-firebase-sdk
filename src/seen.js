@@ -8,6 +8,31 @@ export const SEEN_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 export const MAX_SEEN = 200;
 const SEEN_PREFIX = "optikpi_push.seen.";
 
+const LAUNCH_TAPS_KEY = "optikpi_push.launchTaps";
+export const MAX_LAUNCH_TAPS = 20;
+
+/**
+ * True the first time `tapKey` launches the app; records it. When Android kills the app in the
+ * background and recreates its activity, the activity's old launch intent comes back, and with it
+ * a tap that was already opened. No expiry: a task can wait in the recent apps for days.
+ */
+export async function isFirstLaunchTap(storage, tapKey) {
+  let taps = [];
+  try {
+    const saved = JSON.parse(await storage.getItem(LAUNCH_TAPS_KEY));
+    if (Array.isArray(saved)) taps = saved;
+  } catch {
+    // Unreadable: start over, rather than lose the tap.
+  }
+  if (taps.includes(tapKey)) return false;
+  try {
+    await storage.setItem(LAUNCH_TAPS_KEY, JSON.stringify([...taps, tapKey].slice(-MAX_LAUNCH_TAPS)));
+  } catch {
+    // Not recorded: at worst the tap opens again after a restart.
+  }
+  return true;
+}
+
 /** True the first time `messageId` is seen (or when there is none); records it. */
 export async function isFirstDelivery(storage, messageId, now = Date.now()) {
   if (!messageId) return true;
