@@ -29,7 +29,7 @@ export function handleTap({ data, config, tracker, buttonIndex = null }) {
       isClick = true;
     }
   } else {
-    target = payload.tapTarget(data);
+    target = payload.resolveAppLink(payload.tapTarget(data), config.appLinks);
     isClick = payload.shouldTrackTapClick(data);
   }
   const reports = Promise.all([

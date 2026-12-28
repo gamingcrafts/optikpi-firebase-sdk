@@ -365,6 +365,11 @@ export function buttonTarget(button, { appLinks = {}, customActionRoutes = {} } 
   }
 }
 
+/** A tap target with `app://<name>` mapped through `appLinks`; anything else, or an unknown name, as it is. */
+export function resolveAppLink(target, appLinks = {}) {
+  return /^app:\/\//i.test(target ?? "") ? deepLinkTarget(target, appLinks) ?? target : target;
+}
+
 function deepLinkTarget(link, appLinks) {
   if (!link || !isSafeTarget(link)) return null;
   if ((link.startsWith("/") && !link.startsWith("//")) || isWebUrl(link)) return link;
