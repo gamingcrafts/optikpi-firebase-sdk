@@ -23,7 +23,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as payload from "./payload.js";
 import { createTracker, IMPRESSION, reportUrl } from "./tracker.js";
-import { isFirstDelivery } from "./seen.js";
+import { isFirstDelivery, isFirstLaunchTap } from "./seen.js";
 import { buttonIndexOf, handleTap } from "./taps.js";
 import {
   buildNotification,
@@ -149,12 +149,12 @@ async function start({
     // Both are handed out once: a launch by the app's own notification goes back to the app.
     if (
       initialNotification &&
-      !(await sdkTap(initialNotification.notification, initialNotification.pressAction?.id))
+      !(await sdkTap(initialNotification.notification, initialNotification.pressAction?.id, true))
     ) {
       onOtherInitialNotification?.(initialNotification);
     }
     const initialMessage = await getInitialNotification(fcm);
-    if (initialMessage && !(await systemTap(initialMessage))) {
+    if (initialMessage && !(await systemTap(initialMessage, true))) {
       onOtherInitialMessage?.(initialMessage);
     }
   } catch (error) {
@@ -410,13 +410,24 @@ async function handleBackgroundEvent({ type, detail }) {
   return false;
 }
 
-/** A tap on a push the SDK drew, or one iOS drew; false for any other notification. */
-async function sdkTap(notification, actionId) {
+/** True for a launch tap that an earlier run of the app already opened (see isFirstLaunchTap). */
+async function isReplayedLaunch(tapKey) {
+  if (await isFirstLaunchTap(AsyncStorage, tapKey)) return false;
+  debug(`launch tap ${tapKey} already opened: Android handed out the old launch again`);
+  return true;
+}
+
+/**
+ * A tap on a push the SDK drew, or one iOS drew; false for any other notification. `isLaunch`: the
+ * tap comes from the notification that launched the app.
+ */
+async function sdkTap(notification, actionId, isLaunch = false) {
   const data = readNotificationData(notification, Platform.OS);
   if (!data) return false;
   // A push iOS drew can also reach Firebase's tap listener (systemTap): same key, opened once.
   const messageId = notification.data?.["gcm.message_id"];
   const tapKey = messageId ? `fcm:${messageId}` : `${notification.id}:${actionId}`;
+  if (isLaunch && (await isReplayedLaunch(tapKey))) return true;
   if (handledTaps.has(tapKey)) return true;
   handledTaps.add(tapKey);
   const buttonIndex = buttonIndexOf(actionId);
@@ -427,10 +438,11 @@ async function sdkTap(notification, actionId) {
 }
 
 /** A tap on a push the OS drew (the app was in the background). Others are left to the app. */
-async function systemTap(message) {
+async function systemTap(message, isLaunch = false) {
   const data = payload.toStringMap(message.data);
   if (!payload.isOptikpiPush(data)) return false;
   const tapKey = `fcm:${message.messageId}`;
+  if (isLaunch && message.messageId && (await isReplayedLaunch(tapKey))) return true;
   if (message.messageId && handledTaps.has(tapKey)) return true;
   handledTaps.add(tapKey);
   await openThenReport(handleTap({ data, config, tracker: getTracker() }));

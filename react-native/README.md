@@ -37,6 +37,17 @@ Set up React Native Firebase first ([rnfirebase.io](https://rnfirebase.io)).
 **Android** (minSdk 24): add a small notification icon (a white, transparent drawable) and pass
 its name as `androidSmallIcon`; the default `ic_launcher` shows as a grey square on most phones.
 
+Also keep the newest intent in `MainActivity.kt`. When Android has killed the app in the background,
+a tap reaches the activity before React Native is ready, and React Native drops it: the app opens,
+but not the push's link.
+
+```kotlin
+override fun onNewIntent(intent: Intent) { // import android.content.Intent
+  setIntent(intent)
+  super.onNewIntent(intent)
+}
+```
+
 **iOS**: enable the Push Notifications capability and Background Modes → Remote notifications,
 and upload your APNs key to Firebase. Leave `messaging_ios_foreground_presentation_options` out
 of `firebase.json`: the SDK draws foreground pushes itself, and iOS would show them twice. For
