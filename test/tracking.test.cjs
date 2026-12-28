@@ -200,3 +200,10 @@ test("an error that quotes the key (a malformed key) isn't logged with it", asyn
   assert.ok(worker.logs.some((line) => line.includes("TypeError")), worker.logs.join("\n"));
   assert.equal(worker.logs.some((line) => line.includes(KEY)), false, worker.logs.join("\n"));
 });
+
+test("a tap target app://<name> opens its page from appLinks, an unknown name the default page", () => {
+  const { sw } = startWorker({ appLinks: { deposit: "/wallet/deposit" }, defaultPath: "/home" });
+  const origin = "https://casino.example";
+  assert.equal(sw.resolveNotificationUrl("app://deposit", origin), `${origin}/wallet/deposit`);
+  assert.equal(sw.resolveNotificationUrl("app://unknown", origin), `${origin}/home`);
+});
