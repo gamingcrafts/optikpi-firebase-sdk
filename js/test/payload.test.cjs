@@ -146,5 +146,9 @@ test("the web landing page (data.webUrl) wins over the apps' url and counts as a
   assert.equal(target({ webUrl: web }), web);
   assert.equal(target({ webUrl: " ", url: "/games" }), "/games");
   assert.equal(target({ webUrl: "javascript:alert(1)", url: "/games" }), "/games");
+  // Not an http(s) URL: `url` is used instead.
+  assert.equal(target({ webUrl: "myapp://promo", url: "/games" }), "/games");
+  assert.equal(target({ webUrl: "www.x.example/promo", url: "/games" }), "/games");
+  assert.equal(target({ webUrl: "https//x.example/web", url: "/games" }), web);
   assert.equal(sw.shouldTrackPushClick({ data: { webUrl: web }, fcmOptions: { link } }), true);
 });

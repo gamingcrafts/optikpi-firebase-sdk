@@ -3,7 +3,7 @@
 ## 0.3.0
 
 - A tap opens `data.webUrl` first when the push has one: the web landing page, for a push whose
-  web and app pages differ. Without it (or with one that isn't safe to open) nothing changes:
+  web and app pages differ. Without it (or with one that isn't an http(s) URL) nothing changes:
   `data.url` and the other targets are tried as before. The click is reported as for `data.url`.
 
 ## 0.2.1
