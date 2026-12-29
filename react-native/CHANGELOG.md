@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1
+
+- Android: when the system killed the app in the background, the push that had launched it no longer
+  opens (or counts as a click) a second time when the app comes back.
+- Docs: add `setIntent(intent)` to `MainActivity.onNewIntent` (README, *Add it*). Without it, React
+  Native drops a push tapped after the system killed the app: the app opens, but not the push's link.
+
+## 0.4.0
+
+- A tap on a push whose target is `app://<name>` (`data.url`) opens that name's path from `appLinks`,
+  as a button does. A name that isn't in `appLinks` still reaches `onOpen` as it is.
+
 ## 0.3.1
 
 - Impression and click reports no longer carry the device's FCM token (`token`). The token reaches

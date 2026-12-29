@@ -138,6 +138,7 @@ export namespace PushPayload {
   function timerText(endsAt: number): string;
   function styledBody(text: string | null, style: PushStyle): string | null;
   function tapTarget(data: Record<string, string>): string | null;
+  function resolveAppLink(target: string | null, appLinks?: AppLinks): string | null;
   function shouldTrackTapClick(data: Record<string, string>): boolean;
   function buttons(data: Record<string, string>): PushButton[];
   function buttonTarget(button: PushButton, routes?: { appLinks?: AppLinks; customActionRoutes?: AppLinks }): string | null;

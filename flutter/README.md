@@ -75,7 +75,7 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await OptikpiPush.init(
     apiKey: '<your SDK key>',                             // reports go to OptiKPI: see SDK key below
-    appLinks: {'deposit': '/wallet/deposit'},             // app://deposit button links
+    appLinks: {'deposit': '/wallet/deposit'},             // app://deposit links (push or button)
     customActionRoutes: {'wallet': '/wallet'},            // custom button actions
     onOpen: (target) => router.go(target),                // a path or an http(s) URL
     onNewToken: sendTokenToYourServer,

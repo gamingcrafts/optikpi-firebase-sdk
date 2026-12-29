@@ -39,7 +39,7 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .apiKey("<your SDK key>")                             // reports go to OptiKPI: see SDK key below
     .smallIcon(R.drawable.ic_stat_notification)           // white on transparent; default: a bell
     .launchActivity(MainActivity.class)                   // defaults to the launcher activity
-    .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit button links
+    .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit links (push or button)
     .customActionRoutes(Map.of("wallet", "/wallet"))      // custom button actions
     .onOpen((activity, target) -> router.open(activity, target))  // a path or an http(s) URL
     .onNewToken(token -> sendTokenToYourServer(token))

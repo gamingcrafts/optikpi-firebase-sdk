@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class OptikpiPush {
   /** Kept equal to java-android/CHANGELOG.md and the release tag (`java-android-v…`, see VersionTest). */
-  public static final String VERSION = "0.3.1";
+  public static final String VERSION = "0.4.0";
   static final String TAG = "OptikpiPush";
   static final String EXTRA_PAYLOAD = "optikpi_push_payload";
   static final String EXTRA_BUTTON_INDEX = "optikpi_push_button";
@@ -357,7 +357,7 @@ public final class OptikpiPush {
           buttons.get(buttonIndex), current.appLinks, current.customActionRoutes);
       isClick = true;
     } else {
-      target = PushPayload.tapTarget(data);
+      target = PushPayload.resolveAppLink(PushPayload.tapTarget(data), current.appLinks);
       isClick = PushPayload.shouldTrackTapClick(data);
     }
     if (target != null && !isDrawnBySdk && !PushPayload.isAppPath(target)) {

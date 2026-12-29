@@ -55,7 +55,7 @@ OptikpiPushSW.init({
   firebaseConfig: { apiKey: "…", projectId: "…", messagingSenderId: "…", appId: "…" },
   apiKey: "<your SDK key>",                  // reports go straight to OptiKPI: see SDK key below
   defaultPath: "/",                          // where a push without a link opens
-  appLinks: { deposit: "/wallet/deposit" },  // app://deposit button links
+  appLinks: { deposit: "/wallet/deposit" },  // app://deposit links (push or button)
   customActionRoutes: { wallet: "/wallet" }, // custom button actions
   // debug: true,                            // logs to the worker's console
 });
@@ -110,7 +110,7 @@ await logoutOptikpiPush();
 | | `trackUrl` | Your tracking endpoint. Without it (and without `apiKey`) nothing is reported. |
 | | `apiKey`, `baseUrl` | Optional SDK key for reports, see [SDK key](#sdk-key-optional). |
 | | `defaultPath` | Where a push without a link opens. Default `/`. |
-| | `appLinks`, `customActionRoutes` | Button targets, see [`../contract/push-payload.md`](../contract/push-payload.md#buttons). |
+| | `appLinks`, `customActionRoutes` | Push and button targets, see [`../contract/push-payload.md`](../contract/push-payload.md#buttons). |
 | | `debug` | Logs pushes, taps and reports with the `[OptikpiPush]` prefix. |
 | | `firebaseVersion` | The Firebase scripts the worker loads. Default `12.18.0`. |
 | `initOptikpiPush` | `firebaseConfig`, `vapidKey` | Required. |

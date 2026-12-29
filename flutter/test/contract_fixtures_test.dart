@@ -40,6 +40,15 @@ void main() {
     }
   });
 
+  test('app links as a tap target', () {
+    final links = cases['tapAppLinks'] as Map<String, dynamic>;
+    final appLinks = stringMap(links['appLinks']);
+    for (final c in (links['cases'] as List).cast<Map<String, dynamic>>()) {
+      final target = c['target'] as String;
+      expect(PushPayload.resolveAppLink(target, appLinks), c['expected'], reason: target);
+    }
+  });
+
   test('whether a tap counts as a click', () {
     for (final c in section('trackTapClick')) {
       expect(

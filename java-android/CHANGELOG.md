@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- A tap on a push whose target is `app://<name>` (`data.url`) opens that name's path from `appLinks`,
+  as a button does. A name that isn't in `appLinks` still reaches `onOpen` as it is.
+  This also works for a push Android drew itself: the mapped path is an app path.
+
 ## 0.3.1
 
 - Impression and click reports no longer carry the device's FCM token (`token`). The token reaches

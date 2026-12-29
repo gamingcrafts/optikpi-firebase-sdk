@@ -1,5 +1,5 @@
 {
-  "$comment": "Shared payload cases (see ../push-payload.md). Every push SDK's tests read this file and must give the same answers. Platform-only fields (Android's ctaLink, notification_id; web's fcmOptions.link) are tested in each SDK's own tests.",
+  "$comment": "Shared payload cases (see ../push-payload.md). Every push SDK's tests read this file and must give the same answers. Platform-only fields (Android's ctaLink, notification_id; web's fcmOptions.link, webUrl) are tested in each SDK's own tests.",
 
   "buttons": [
     {
@@ -63,6 +63,18 @@
     { "data": { "click_action": "DATA:text/html,hi", "url": " myapp://promo " }, "expected": "myapp://promo" },
     { "data": {}, "expected": null }
   ],
+
+  "tapAppLinks": {
+    "appLinks": { "deposit": "/wallet/deposit" },
+    "cases": [
+      { "target": "app://Deposit", "expected": "/wallet/deposit" },
+      { "target": "app://unknown", "expected": "app://unknown" },
+      { "target": "app://constructor", "expected": "app://constructor" },
+      { "target": "/games", "expected": "/games" },
+      { "target": "https://x.example/a", "expected": "https://x.example/a" },
+      { "target": "myapp://promo", "expected": "myapp://promo" }
+    ]
+  },
 
   "trackTapClick": [
     { "name": "the campaign redirect records the click itself", "data": { "clickLink": "https://r.example/x" }, "expected": false },

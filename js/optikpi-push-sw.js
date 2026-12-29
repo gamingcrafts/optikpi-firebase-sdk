@@ -15,7 +15,7 @@
   "use strict";
 
   /** Kept equal to package.json, CHANGELOG.md and the release tag (`js-v…`). */
-  const SDK_VERSION = "0.2.1";
+  const SDK_VERSION = "0.3.0";
   /** The highest payload contract version this SDK reads (contract/push-payload.md). */
   const CONTRACT_VERSION = 1;
   const FIREBASE_VERSION = "12.18.0";
@@ -108,6 +108,12 @@
     }
   }
 
+  /** A tap target with `app://<name>` mapped through `appLinks`; anything else, or an unknown name, as it is. */
+  function resolveAppLink(target, appLinks) {
+    const name = /^app:\/\/([^/?#]+)/i.exec(target)?.[1].toLowerCase();
+    return name && Object.prototype.hasOwnProperty.call(appLinks, name) ? appLinks[name] : target;
+  }
+
   function customActionTarget(customData, customActionRoutes) {
     const type = customData.type?.trim() ?? "";
     if (type === "openHtmlLink") {
@@ -147,7 +153,7 @@
     const raw = pathOrUrl && String(pathOrUrl).trim();
     if (!raw) return fallback;
 
-    const normalized = normalizeExternalUrl(raw);
+    const normalized = normalizeExternalUrl(resolveAppLink(raw, config.appLinks));
     try {
       const url = /^https?:\/\//i.test(normalized)
         ? new URL(normalized)
@@ -160,7 +166,10 @@
   }
 
   function getUrlFromPayload(payload) {
+    const webUrl = normalizeExternalUrl(payload.data?.webUrl ?? "");
     const candidates = [
+      // The web landing page, when it differs from the apps' `url`. Only an http(s) URL counts.
+      isWebUrl(webUrl) ? webUrl : null,
       payload.data?.url,
       payload.data?.click_action,
       payload.fcmOptions?.link,
@@ -229,7 +238,7 @@
     return OPTIKPI_KEYS.some((key) => data?.[key] != null && String(data[key]).trim() !== "");
   }
 
-  function isWebImageUrl(value) {
+  function isWebUrl(value) {
     if (typeof value !== "string") return false;
     try {
       const url = new URL(value.trim());
@@ -245,7 +254,7 @@
     try {
       const images = JSON.parse(data?.carousel || "{}").images;
       if (!Array.isArray(images)) return undefined;
-      return images.find(isWebImageUrl)?.trim();
+      return images.find(isWebUrl)?.trim();
     } catch {
       return undefined;
     }
@@ -312,7 +321,7 @@
     try {
       const carousel = JSON.parse(data?.carousel || "{}");
       const images = Array.isArray(carousel.images)
-        ? carousel.images.filter(isWebImageUrl).map((url) => url.trim()).slice(0, MAX_CAROUSEL_IMAGES)
+        ? carousel.images.filter(isWebUrl).map((url) => url.trim()).slice(0, MAX_CAROUSEL_IMAGES)
         : [];
       return { images, autoRotate: readLower(carousel.transition) === "auto" };
     } catch {
@@ -360,7 +369,7 @@
     if (carousel.images.length >= 2) {
       return { ...style, type: "carousel", images: carousel.images, autoRotate: carousel.autoRotate };
     }
-    const hasBanner = isWebImageUrl(data?.bannerImageUrl) || carousel.images.length > 0;
+    const hasBanner = isWebUrl(data?.bannerImageUrl) || carousel.images.length > 0;
     if (readFlag(data?.bannerTextOverlay, false) && hasBanner) {
       const position = readLower(data?.bannerTextPosition);
       return {
@@ -837,6 +846,7 @@
     readPushButtons,
     pushButtonTarget,
     resolveNotificationUrl,
+    resolveAppLink,
     getUrlFromPayload,
     shouldTrackPushClick,
     getTrackingIdFromPayload,
