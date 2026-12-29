@@ -35,10 +35,12 @@ without a change on your side.
   are in the service worker, which updates by itself.
 
 If your Content Security Policy limits scripts, allow `https://cdn.jsdelivr.net` and
-`https://www.gstatic.com` (where the worker loads Firebase from).
+`https://www.gstatic.com` (where the worker loads Firebase from). If a policy also covers the service worker file (its own
+response headers), its `connect-src` must allow `https://app.optikpi.com`, or your `baseUrl` or
+cross-origin `trackUrl`: the browser blocks the reports otherwise.
 
 To pin one release instead: import the worker from
-`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.1.0/js/optikpi-push-sw.js`
+`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.3.0/js/optikpi-push-sw.js`
 (a tag holds the whole repository, hence `/js/`) and copy `js/optikpi-push.js` from that tag
 into your source.
 
@@ -53,7 +55,7 @@ Messaging), and the Firebase project's server key set up in OptiKPI.
 importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
 OptikpiPushSW.init({
   firebaseConfig: { apiKey: "…", projectId: "…", messagingSenderId: "…", appId: "…" },
-  trackUrl: "/api/push/track",               // your server: step 5
+  apiKey: "<your SDK key>",                  // reports go straight to OptiKPI: see SDK key below
   defaultPath: "/",                          // where a push without a link opens
   appLinks: { deposit: "/wallet/deposit" },  // app://deposit links (push or button)
   customActionRoutes: { wallet: "/wallet" }, // custom button actions
@@ -93,10 +95,11 @@ import { logoutOptikpiPush } from "@optikpi/push-web";
 await logoutOptikpiPush();
 ```
 
-**5. Your server** does two things the browser can't do safely:
+**5. Your server** saves the token. With only `apiKey`, reports don't need it; with neither `apiKey`
+nor `trackUrl`, nothing is reported:
 
 - **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI.
-- **Tracking** (`trackUrl`): forward the JSON body to your OptiKPI ingest URL with
+- **Tracking** (only with `trackUrl`, in place of the direct reports): forward the JSON body to your OptiKPI ingest URL with
   `Authorization: Bearer <ingest token>`. Keep the token on the server. The body's fields are in
   [`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
   tried again (twice right away, then with the next push or tap), so the endpoint may get the
