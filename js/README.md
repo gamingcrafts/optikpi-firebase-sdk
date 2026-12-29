@@ -35,10 +35,12 @@ without a change on your side.
   are in the service worker, which updates by itself.
 
 If your Content Security Policy limits scripts, allow `https://cdn.jsdelivr.net` and
-`https://www.gstatic.com` (where the worker loads Firebase from).
+`https://www.gstatic.com` (where the worker loads Firebase from). If a policy also covers the service worker file (its own
+response headers), its `connect-src` must allow `https://app.optikpi.com`, or your `baseUrl` or
+cross-origin `trackUrl`: the browser blocks the reports otherwise.
 
 To pin one release instead: import the worker from
-`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.2.1/js/optikpi-push-sw.js`
+`https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0.3.0/js/optikpi-push-sw.js`
 (a tag holds the whole repository, hence `/js/`) and copy `js/optikpi-push.js` from that tag
 into your source.
 
@@ -93,7 +95,8 @@ import { logoutOptikpiPush } from "@optikpi/push-web";
 await logoutOptikpiPush();
 ```
 
-**5. Your server** saves the token. Reports need it only if you set `trackUrl`:
+**5. Your server** saves the token. With only `apiKey`, reports don't need it; with neither `apiKey`
+nor `trackUrl`, nothing is reported:
 
 - **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI.
 - **Tracking** (only with `trackUrl`, in place of the direct reports): forward the JSON body to your OptiKPI ingest URL with

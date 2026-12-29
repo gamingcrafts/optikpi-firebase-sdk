@@ -25,7 +25,7 @@ dependencies:
 
 `pubspec.lock` keeps the release you built with. To take the newest:
 `flutter pub upgrade optikpi_push`, then build. To pin one release, use its tag
-(`ref: flutter-v0.3.1`, see [`CHANGELOG.md`](CHANGELOG.md)).
+(`ref: flutter-v0.4.0`, see [`CHANGELOG.md`](CHANGELOG.md)).
 
 **Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;
 the build fails at `checkDebugAarMetadata` below it): it also needs core library desugaring in
@@ -160,7 +160,7 @@ send the new one until the next login.
 **4. Your server** saves the token as the player's push token in the customer profile it sends
 OptiKPI.
 
-**5. Only if you set `trackUrl`** (reports otherwise go straight to OptiKPI), your server forwards the JSON body to OptiKPI's ingest URL with
+**5. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither, nothing is reported), your server forwards the JSON body to OptiKPI's ingest URL with
 `Authorization: Bearer <ingest token>`. The token stays on the server.
 
 However reports are sent: `trackingHeaders` adds

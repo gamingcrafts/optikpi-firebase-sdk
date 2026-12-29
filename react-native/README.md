@@ -29,7 +29,7 @@ npm install @react-native-firebase/app @react-native-firebase/messaging @notifee
 
 The lockfile keeps the release you built with. To take the newest, run the first command again,
 then build. To pin one release, copy the `react-native` folder from its tag
-(`react-native-v0.3.1`, see [`CHANGELOG.md`](CHANGELOG.md)) into the app and
+(`react-native-v0.4.1`, see [`CHANGELOG.md`](CHANGELOG.md)) into the app and
 `npm install ./vendor/optikpi-push`.
 
 Set up React Native Firebase first ([rnfirebase.io](https://rnfirebase.io)).

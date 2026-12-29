@@ -47,10 +47,12 @@ target. iOS can't add per-push buttons; buttons need categories registered ahead
    ```
 
    Leave the URL out to skip impression reports from the extension. If you set `trackUrl` in the
-   app, use that URL here instead, with the headers your endpoint needs (the app's
-   `trackingHeaders`):
+   app, put this in place of the lines above (each key only once), with your URL and the headers your
+   endpoint needs (the app's `trackingHeaders`):
 
    ```xml
+   <key>OptikpiPushTrackUrl</key>
+   <string>https://your-site.example/api/push/track</string>
    <key>OptikpiPushTrackHeaders</key>
    <dict>
      <key>x-api-key</key>
