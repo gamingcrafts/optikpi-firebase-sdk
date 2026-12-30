@@ -5,6 +5,7 @@
 - A tap on a push Android drew itself (a normal push in the background) now opens OptiKPI's campaign
   link, which also counts the click. Before, the tap only opened the app and the click was lost. Other
   web URLs on such a push still aren't opened: any app can start your activity with made-up push data.
+  When the link isn't opened, the SDK reports the click itself.
 
 ## 0.4.0
 
