@@ -34,7 +34,8 @@ dependencies { implementation(project(":optikpi-push")) }
 
 **Before you start:** your app already gets its FCM token, has permission to show notifications, and
 sends the token to OptiKPI in the player's profile (`android_push_token`). The SDK only handles delivery: it
-shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks. If you have your own
+`FirebaseMessagingService`, see [below](#already-have-a-firebasemessagingservice).
 
 **1. Application.onCreate**: pushes can arrive before any activity starts.
 
@@ -98,7 +99,8 @@ them otherwise.
 
 ### Already have a FirebaseMessagingService?
 
-Only one service gets FCM messages. Remove the SDK's and call it from yours. `handleMessage`
+Only one service gets FCM messages and new tokens. Even if yours is only there for `onNewToken`, remove
+the SDK's and call it from yours; your `onNewToken` stays as it is. `handleMessage`
 handles only OptiKPI pushes (they carry a tracking id or `optikpiKey`) and returns false for the
 rest, which stay yours:
 
@@ -135,8 +137,8 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
 - **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
   own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
   would let anyone send customers, deposits and events for your brand.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **OptiKPI checks the key.** A wrong key is refused (403), and a report for another brand's push is
+  dropped. Reports without a key are still accepted, unless OptiKPI requires one for your brand.
 
 ## Debug and test
 

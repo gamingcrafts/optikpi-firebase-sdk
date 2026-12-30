@@ -59,8 +59,9 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .onOpen((activity, target) -> router.open(activity, target))
     .build());                                                   // Application.onCreate
 
-// Launch activity, in onCreate (when savedInstanceState == null) and onNewIntent: opens taps
-OptikpiPush.handleIntent(this, intent);
+// Launch activity: opens taps
+if (savedInstanceState == null) OptikpiPush.handleIntent(this, getIntent());  // in onCreate
+OptikpiPush.handleIntent(this, intent);                                       // in onNewIntent
 ```
 
 All steps and options are in [`java-android/README.md`](java-android/README.md).

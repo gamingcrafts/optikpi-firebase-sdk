@@ -199,8 +199,8 @@ await OptikpiPush.init(
 - **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
   own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
   would let anyone send customers, deposits and events for your brand.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **OptiKPI checks the key.** A wrong key is refused (403), and a report for another brand's push is
+  dropped. Reports without a key are still accepted, unless OptiKPI requires one for your brand.
 
 ## Debug and test
 

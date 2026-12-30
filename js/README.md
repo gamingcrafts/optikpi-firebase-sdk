@@ -21,8 +21,10 @@ breaks your integration (see [Releases](../README.md#releases)). New releases re
 without a change on your side.
 
 - **`optikpi-push-sw.js`**: nothing to host. Your service worker imports it from jsDelivr (step 1)
-  and the browser takes each release at its next service-worker update check, usually the next
-  page visit.
+  and the browser takes each release at a later service-worker update check. That can take up to a
+  week, because Firebase's `getToken` registers the worker with the browser's cache on. To get
+  releases at the next page visit, register the file yourself with `{ updateViaCache: "none" }` and pass
+  the registration to `getToken` as `serviceWorkerRegistration`.
 - **`optikpi-push.js`**: install the channel with npm. Your bundler (Vite, webpack, Next.js…)
   resolves its `firebase/app` and `firebase/messaging` imports, so also `npm install firebase`
   (version 10 or later):
@@ -52,8 +54,9 @@ shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
 
 You need your Firebase web config, and the same Firebase project's service account key set up in OptiKPI.
 
-**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root. Firebase's `getToken`
-registers that file by itself; if your site registers another one, put these lines there:
+**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root, or add these lines at
+the top of the one you have (see below). Firebase's `getToken` registers that file by itself; if your
+site registers another one, put these lines there:
 
 ```js
 importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
@@ -66,6 +69,16 @@ OptikpiPushSW.init({
   // debug: true,                            // logs to the worker's console
 });
 ```
+
+If you already have the file, keep it and add the SDK to it. The SDK starts Firebase itself, so it must
+not be started twice:
+
+- Remove your own Firebase lines: its `importScripts`, `initializeApp`, `messaging()` and
+  `onBackgroundMessage`. Your own pushes with a `notification` block still show; if you draw your own
+  data-only pushes there, talk to us first.
+- Keep your other code below the SDK's lines.
+- In your own `notificationclick` handler, skip the SDK's notifications, or a tap can open two pages:
+  `if (event.notification.data?.optikpi) return;`
 
 **2. On every page load**, install the page listener. While a page is open,
 Firebase delivers pushes to it instead of drawing them: without the listener those pushes aren't
@@ -131,12 +144,12 @@ OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey }); // 
 - **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
   own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
   would let anyone send customers, deposits and events for your brand.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **OptiKPI checks the key.** A wrong key is refused (403), and a report for another brand's push is
+  dropped. Reports without a key are still accepted, unless OptiKPI requires one for your brand.
 
 ## Try it without OptiKPI
 
-After `initOptikpiPush` has run once, draw a sample push to check how it looks and where its tap
+Once the service worker is registered and notifications are allowed, draw a sample push to check how it looks and where its tap
 and buttons go. Nothing is reported:
 
 ```js
