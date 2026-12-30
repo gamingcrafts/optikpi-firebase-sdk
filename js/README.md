@@ -22,9 +22,7 @@ without a change on your side.
 
 - **`optikpi-push-sw.js`**: nothing to host. Your service worker imports it from jsDelivr (step 1)
   and the browser takes each release at a later service-worker update check. That can take up to a
-  week, because Firebase's `getToken` registers the worker with the browser's cache on. To get
-  releases at the next page visit, register the file yourself with `{ updateViaCache: "none" }` and pass
-  the registration to `getToken` as `serviceWorkerRegistration`.
+  week, because Firebase's `getToken` registers the worker with the browser's cache on.
 - **`optikpi-push.js`**: install the channel with npm. Your bundler (Vite, webpack, Next.js…)
   resolves its `firebase/app` and `firebase/messaging` imports, so also `npm install firebase`
   (version 10 or later):
