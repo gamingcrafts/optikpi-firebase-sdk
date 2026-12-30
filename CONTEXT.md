@@ -10,7 +10,7 @@ implementation. Its push code was written into the app itself, so every operator
 OptiKPI pushes had to rebuild the same thing.
 
 These SDKs package that behaviour so an operator's app only integrates the SDK: draw the push,
-open its target, report impression and click, and hand the FCM token to the operator's server.
+open its target, and report impression and click. The operator's app keeps managing its FCM token.
 When an SDK and the casino app disagree on how a push should look or behave, the casino app is
 right unless OptiKPI says otherwise.
 

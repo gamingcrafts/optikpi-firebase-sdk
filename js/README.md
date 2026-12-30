@@ -21,8 +21,8 @@ breaks your integration (see [Releases](../README.md#releases)). New releases re
 without a change on your side.
 
 - **`optikpi-push-sw.js`**: nothing to host. Your service worker imports it from jsDelivr (step 1)
-  and the browser takes each release at its next service-worker update check, usually the next
-  page visit.
+  and the browser takes each release at a later service-worker update check. That can take up to a
+  week, because Firebase's `getToken` registers the worker with the browser's cache on.
 - **`optikpi-push.js`**: install the channel with npm. Your bundler (Vite, webpack, Next.js…)
   resolves its `firebase/app` and `firebase/messaging` imports, so also `npm install firebase`
   (version 10 or later):
@@ -46,10 +46,15 @@ into your source.
 
 ## Integration
 
-You need: your Firebase web config and VAPID key (Firebase console → Project settings → Cloud
-Messaging), and the Firebase project's server key set up in OptiKPI.
+**Before you start:** your app already gets its FCM token, has permission to show notifications, and
+sends the token to OptiKPI in the player's profile (`push_token`). The SDK only handles delivery: it
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
 
-**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root:
+You need your Firebase web config, and the same Firebase project's service account key set up in OptiKPI.
+
+**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root, or add these lines at
+the top of the one you have (see below). Firebase's `getToken` registers that file by itself; if your
+site registers another one, put these lines there:
 
 ```js
 importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
@@ -63,19 +68,17 @@ OptikpiPushSW.init({
 });
 ```
 
-**2. After login**, get the token and send it to your server:
+If you already have the file, keep it and add the SDK to it. The SDK starts Firebase itself, so it must
+not be started twice:
 
-```js
-import { initOptikpiPush } from "@optikpi/push-web";
+- Remove your own Firebase lines: its `importScripts`, `initializeApp`, `messaging()` and
+  `onBackgroundMessage`. Your own pushes with a `notification` block still show; if you draw your own
+  data-only pushes there, talk to us first.
+- Keep your other code below the SDK's lines.
+- In your own `notificationclick` handler, skip the SDK's notifications, or a tap can open two pages:
+  `if (event.notification.data?.optikpi) return;`
 
-const token = await initOptikpiPush({ firebaseConfig, vapidKey });
-await fetch("/api/push-token", { method: "POST", body: JSON.stringify({ token }) });
-```
-
-It rejects when the browser has no push support or the player declines; catch it and carry on.
-Safari and iOS only show the permission prompt from a tap, so there call it from a button.
-
-**3. On every page load**, before login too, install the page listener. While a page is open,
+**2. On every page load**, install the page listener. While a page is open,
 Firebase delivers pushes to it instead of drawing them: without the listener those pushes aren't
 shown. It also lets a tapped push navigate an open tab with your router (without a router, the
 SDK does a full page load):
@@ -85,25 +88,19 @@ import { listenForNotificationClicks } from "@optikpi/push-web";
 listenForNotificationClicks((url) => router.push(url));
 ```
 
-**4. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
-If you want them to stop, call `logoutOptikpiPush` to end
-the browser's push subscription and clear the token from the player's profile. The next
-`initOptikpiPush` returns a token to send again.
+If the page has its own Firebase `onMessage` handler, skip OptiKPI's pushes in it
+(`isOptikpiPush(payload.data)`), or they can show twice.
 
-```js
-import { logoutOptikpiPush } from "@optikpi/push-web";
-await logoutOptikpiPush();
-```
+**3. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither,
+nothing is reported), your server forwards the JSON body to your OptiKPI ingest URL with
+`Authorization: Bearer <ingest token>`. Keep the ingest token on the server. The body's fields are in
+[`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
+tried again (twice right away, then with the next push or tap), so the endpoint may get the
+same report more than once; OptiKPI counts it once.
 
-**5. Your server** saves the token. With only `apiKey`, reports don't need it; with neither `apiKey`
-nor `trackUrl`, nothing is reported:
-
-- **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI.
-- **Tracking** (only with `trackUrl`, in place of the direct reports): forward the JSON body to your OptiKPI ingest URL with
-  `Authorization: Bearer <ingest token>`. Keep the token on the server. The body's fields are in
-  [`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
-  tried again (twice right away, then with the next push or tap), so the endpoint may get the
-  same report more than once; OptiKPI counts it once.
+The SDK also has optional helpers (`initOptikpiPush` asks for permission, registers the worker and returns
+the token; `logoutOptikpiPush` ends it) for apps without their own Firebase token code. You don't need
+them otherwise.
 
 ## Options
 
@@ -145,12 +142,12 @@ OptikpiPushSW.init({ firebaseConfig, trackUrl: "/api/push/track", apiKey }); // 
 - **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
   own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
   would let anyone send customers, deposits and events for your brand.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **OptiKPI checks the key.** A wrong key is refused (403), and a report for another brand's push is
+  dropped. Reports without a key are still accepted, unless OptiKPI requires one for your brand.
 
 ## Try it without OptiKPI
 
-After `initOptikpiPush` has run once, draw a sample push to check how it looks and where its tap
+Once the service worker is registered and notifications are allowed, draw a sample push to check how it looks and where its tap
 and buttons go. Nothing is reported:
 
 ```js

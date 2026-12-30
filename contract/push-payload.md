@@ -213,8 +213,8 @@ Without `apiKey` nothing changes: reports go to `trackUrl` only, with no `Author
 
 Use a `webhook` key made for apps, separate from the brand's server key, so it can be revoked on its own
 (an app or page can be read by anyone who has it). Never the `data` key: it would let anyone send
-customers, deposits and events. **OptiKPI's Firebase ingest route doesn't check the key yet**, so today it labels
-the reports but protects nothing.
+customers, deposits and events. OptiKPI refuses a wrong key (403) and drops a
+report for another brand's push. Reports without a key are still accepted, unless the brand requires one.
 
 ## Shared test data
 

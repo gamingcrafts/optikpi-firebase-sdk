@@ -32,6 +32,11 @@ dependencies { implementation(project(":optikpi-push")) }
 
 ## Integrate
 
+**Before you start:** your app already gets its FCM token, has permission to show notifications, and
+sends the token to OptiKPI in the player's profile (`android_push_token`). The SDK only handles delivery: it
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks. If you have your own
+`FirebaseMessagingService`, see [below](#already-have-a-firebasemessagingservice).
+
 **1. Application.onCreate**: pushes can arrive before any activity starts.
 
 ```java
@@ -42,7 +47,6 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .appLinks(Map.of("deposit", "/wallet/deposit"))       // app://deposit links (push or button)
     .customActionRoutes(Map.of("wallet", "/wallet"))      // custom button actions
     .onOpen((activity, target) -> router.open(activity, target))  // a path or an http(s) URL
-    .onNewToken(token -> sendTokenToYourServer(token))
     .build());
 ```
 
@@ -77,27 +81,9 @@ instead.
 }
 ```
 
-**3. After login**, ask for `POST_NOTIFICATIONS` (Android 13+), then send the token to your server:
-
-```java
-OptikpiPush.getToken(token -> { if (token != null) sendTokenToYourServer(token); });
-```
-
-**4. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
-If you want them to stop, delete the token and clear
-it from the player's profile:
-
-```java
-OptikpiPush.logout(isDeleted -> { /* optional */ });
-```
-
-Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
-send the new one until the next login.
-
-**5. Your server** saves the token as the player's `android_push_token` in the customer profile
-it sends OptiKPI. With only `apiKey`, reports need nothing from it (with neither
-`apiKey` nor `trackUrl`, nothing is reported). Only if you set `trackUrl`, it forwards the JSON body to
-OptiKPI's ingest URL with `Authorization: Bearer <ingest token>`. The token stays on the server.
+**3. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither,
+nothing is reported), your server forwards the JSON body to OptiKPI's ingest URL with
+`Authorization: Bearer <ingest token>`. The ingest token stays on the server.
 
 However reports are sent: use `trackingHeaders(data -> Map.of(...))` to add headers your endpoint needs, and
 `reportFields(List.of("environment"))` to copy push data keys into the report's body. Every report
@@ -108,9 +94,13 @@ same report more than once; OptiKPI counts it once. A kept report holds only the
 status, attempts and `reportFields`, and on a resend `trackingHeaders` gets only `trackingId` and
 those fields.
 
+The SDK also has optional helpers (`getToken`, `onNewToken`, `handleNewToken`, `logout`) for apps without their own Firebase token code. You don't need
+them otherwise.
+
 ### Already have a FirebaseMessagingService?
 
-Only one service gets FCM messages. Remove the SDK's and call it from yours. `handleMessage`
+Only one service gets FCM messages and new tokens. Even if yours is only there for `onNewToken`, remove
+the SDK's and call it from yours; your `onNewToken` stays as it is. `handleMessage`
 handles only OptiKPI pushes (they carry a tracking id or `optikpiKey`) and returns false for the
 rest, which stay yours:
 
@@ -123,7 +113,6 @@ rest, which stay yours:
   if (OptikpiPush.handleMessage(this, message)) return;
   // Your own pushes.
 }
-@Override public void onNewToken(String token) { OptikpiPush.handleNewToken(token); }
 ```
 
 ## SDK key (optional)
@@ -148,8 +137,8 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
 - **Use a `webhook` key made for your apps, not the one your server uses, so you can revoke it on its
   own.** Anything in an app or a web page can be read by whoever has it. Never use the `data` key: it
   would let anyone send customers, deposits and events for your brand.
-- **OptiKPI's Firebase ingest route doesn't check the key yet**, so for now nothing enforces it; it
-  labels your reports so they can be checked once the route does.
+- **OptiKPI checks the key.** A wrong key is refused (403), and a report for another brand's push is
+  dropped. Reports without a key are still accepted, unless OptiKPI requires one for your brand.
 
 ## Debug and test
 
