@@ -49,12 +49,15 @@ export function buildNotification({ id, data, title, body, imageUrl, config, pla
   };
   if (imageUrl) android.largeIcon = imageUrl;
   if (isTimer) {
-    Object.assign(android, {
-      showTimestamp: true,
-      timestamp: style.endsAt,
-      showChronometer: true,
-      chronometerDirection: "down",
-    });
+    // Not before the timer's start: nothing counts down yet.
+    if ((style.startsAt ?? 0) <= now) {
+      Object.assign(android, {
+        showTimestamp: true,
+        timestamp: style.endsAt,
+        showChronometer: true,
+        chronometerDirection: "down",
+      });
+    }
     if (style.dismissOnExpire) android.timeoutAfter = style.endsAt - now;
   }
   if (isProgress) {

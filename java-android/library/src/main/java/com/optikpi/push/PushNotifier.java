@@ -134,10 +134,12 @@ final class PushNotifier {
     addImages(context, manager, id, builder, style, title, body, imageUrl, data);
     // Nothing is left when a carousel or overlay was drawn; otherwise its downloads stop here.
     RichPush.discardPrefetch(TAG, id);
-    // Timer and progress: the same notification again with OptiKPI's countdown or bar.
-    if (style.type.equals(PushPayload.Style.TIMER) && isActive(context, id)) {
-      RichPush.timer(context, TAG, id, title, body, style.endsAt, style.dismissOnExpire);
-    } else if (style.type.equals(PushPayload.Style.PROGRESS) && isActive(context, id)) {
+    // Timer and progress: the same notification again with OptiKPI's countdown or bar, unless it's
+    // gone by now (RichPush checks: Android may not list a push posted just now yet).
+    if (style.type.equals(PushPayload.Style.TIMER)) {
+      RichPush.timer(context, TAG, id, title, body, style.startsAt, style.endsAt,
+          style.timerFormat, style.dismissOnExpire);
+    } else if (style.type.equals(PushPayload.Style.PROGRESS)) {
       RichPush.progress(context, TAG, id, title, body, style.progressValue, style.progressMax,
           "indeterminate".equals(style.progressDirection));
     }
@@ -205,10 +207,13 @@ final class PushNotifier {
    */
   private static void applyStyle(NotificationCompat.Builder builder, PushPayload.Style style, long now) {
     if (style.type.equals(PushPayload.Style.TIMER)) {
-      builder.setWhen(style.endsAt)
-          .setShowWhen(true)
-          .setUsesChronometer(true)
-          .setChronometerCountDown(true);
+      // Not before the timer's start: nothing counts down yet.
+      if (style.startsAt <= now) {
+        builder.setWhen(style.endsAt)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true);
+      }
       if (style.dismissOnExpire) builder.setTimeoutAfter(style.endsAt - now);
     } else if ("indeterminate".equals(style.progressDirection)) {
       builder.setProgress(0, 0, true);

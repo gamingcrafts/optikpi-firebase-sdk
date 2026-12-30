@@ -51,6 +51,14 @@ test("a timer push kept after its end is still shown, without a timeout", () => 
   assert.equal(n.android.timeoutAfter, undefined);
 });
 
+test("a timer push doesn't count down before its start", () => {
+  const start = String(now + 60_000);
+  const n = build({ notification_type: "timer", timer_start_at: start, timer_end_at: String(now + 120_000) });
+  assert.equal(n.android.showChronometer, undefined);
+  assert.equal(n.android.timestamp, undefined);
+  assert.equal(n.android.timeoutAfter, 120_000);
+});
+
 test("a timer push counts down and is removed at its end", () => {
   const n = build({ notification_type: "timer", timer_end_at: "1767225600000" });
   assert.equal(n.android.timestamp, 1767225600000);

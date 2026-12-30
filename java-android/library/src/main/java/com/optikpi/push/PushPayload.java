@@ -141,6 +141,10 @@ public final class PushPayload {
     @NonNull public final String type;
     /** {@link #TIMER}: the end, in epoch milliseconds; else 0. */
     public final long endsAt;
+    /** {@link #TIMER}: when the countdown starts, in epoch milliseconds; 0 when it runs from arrival. */
+    public final long startsAt;
+    /** {@link #TIMER}: {@code ss}, {@code mm:ss}, {@code HH:mm:ss} or {@code dd:HH:mm:ss}; else null. */
+    @Nullable public final String timerFormat;
     /** {@link #TIMER}: remove the notification at the end ({@code dismiss_on_expire}). */
     public final boolean dismissOnExpire;
     /** {@link #PROGRESS}: the value, already within 0…{@link #progressMax}. */
@@ -156,11 +160,14 @@ public final class PushPayload {
     /** {@link #BANNER_OVERLAY}: top, center or bottom; else null. */
     @Nullable public final String textPosition;
 
-    private Style(String type, long endsAt, boolean dismissOnExpire, double progressValue,
-        double progressMax, @Nullable String progressDirection, List<String> images,
-        boolean autoRotate, @Nullable String textPosition) {
+    private Style(String type, long endsAt, long startsAt, @Nullable String timerFormat,
+        boolean dismissOnExpire, double progressValue, double progressMax,
+        @Nullable String progressDirection, List<String> images, boolean autoRotate,
+        @Nullable String textPosition) {
       this.type = type;
       this.endsAt = endsAt;
+      this.startsAt = startsAt;
+      this.timerFormat = timerFormat;
       this.dismissOnExpire = dismissOnExpire;
       this.progressValue = progressValue;
       this.progressMax = progressMax;
@@ -171,11 +178,13 @@ public final class PushPayload {
     }
 
     static final Style PLAIN_STYLE =
-        new Style(PLAIN, 0, false, 0, 0, null, new ArrayList<>(), false, null);
+        new Style(PLAIN, 0, 0, null, false, 0, 0, null, new ArrayList<>(), false, null);
   }
 
   private static final List<String> PROGRESS_DIRECTIONS =
       java.util.Arrays.asList("increment", "decrement", "static", "indeterminate");
+  private static final List<String> TIMER_FORMATS =
+      java.util.Arrays.asList("ss", "mm:ss", "HH:mm:ss", "dd:HH:mm:ss");
   private static final List<String> BANNER_TEXT_POSITIONS =
       java.util.Arrays.asList("top", "center", "bottom");
 
@@ -191,7 +200,9 @@ public final class PushPayload {
     if (notificationType.equals("timer")) {
       Long endsAt = timerEnd(read(data, "timer_end_at"));
       if (endsAt == null) return Style.PLAIN_STYLE;
-      return new Style(Style.TIMER, endsAt,
+      Long startsAt = timerEnd(read(data, "timer_start_at"));
+      return new Style(Style.TIMER, endsAt, startsAt == null || startsAt >= endsAt ? 0 : startsAt,
+          timerFormat(read(data, "timer_format")),
           flag(read(data, "dismiss_on_expire"), true), 0, 0, null, new ArrayList<>(), false, null);
     }
     if (notificationType.equals("progress_bar")) {
@@ -200,20 +211,28 @@ public final class PushPayload {
       Double rawValue = number(read(data, "progress_current"));
       double value = Math.min(max, Math.max(0, rawValue == null ? 0 : rawValue));
       String direction = lower(read(data, "progress_direction"));
-      return new Style(Style.PROGRESS, 0, false, value, max,
+      return new Style(Style.PROGRESS, 0, 0, null, false, value, max,
           PROGRESS_DIRECTIONS.contains(direction) ? direction : "static",
           new ArrayList<>(), false, null);
     }
     List<String> images = carouselImages(data);
     if (images.size() >= 2) {
-      return new Style(Style.CAROUSEL, 0, false, 0, 0, null, images, isAutoCarousel(data), null);
+      return new Style(Style.CAROUSEL, 0, 0, null, false, 0, 0, null, images, isAutoCarousel(data), null);
     }
     if (flag(read(data, "bannerTextOverlay"), false) && bannerUrl(data) != null) {
       String position = lower(read(data, "bannerTextPosition"));
-      return new Style(Style.BANNER_OVERLAY, 0, false, 0, 0, null, new ArrayList<>(), false,
+      return new Style(Style.BANNER_OVERLAY, 0, 0, null, false, 0, 0, null, new ArrayList<>(), false,
           BANNER_TEXT_POSITIONS.contains(position) ? position : "bottom");
     }
     return Style.PLAIN_STYLE;
+  }
+
+  /** One of {@link #TIMER_FORMATS}, whatever its case; anything else is {@code mm:ss}. */
+  private static String timerFormat(@Nullable String value) {
+    for (String format : TIMER_FORMATS) {
+      if (format.equalsIgnoreCase(value)) return format;
+    }
+    return "mm:ss";
   }
 
   @NonNull
@@ -232,8 +251,8 @@ public final class PushPayload {
       "(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,9}))?)?(Z|z|([+-])(\\d{2}):?(\\d{2}))");
 
   /**
-   * The timer's end in epoch milliseconds: epoch milliseconds or seconds (digits only, at most 13;
-   * fewer than 12 means seconds), or an ISO 8601 time with `Z` or an offset. Else null.
+   * A timer's end (or start) in epoch milliseconds: epoch milliseconds or seconds (digits only, at
+   * most 13; fewer than 12 means seconds), or an ISO 8601 time with `Z` or an offset. Else null.
    */
   @Nullable
   static Long timerEnd(@Nullable String end) {

@@ -90,12 +90,15 @@ public final class OptikpiPushPlugin implements FlutterPlugin, MethodChannel.Met
     String title = call.argument("title");
     String body = call.argument("body");
     boolean isTimer = "timer".equals(call.method);
+    Number startsAt = call.argument("startsAt");
     Number endsAt = call.argument("endsAt");
+    String format = call.argument("format");
     Number value = call.argument("value");
     Number max = call.argument("max");
     WORKER.execute(() -> {
       boolean isDrawn = id != null && (isTimer
-          ? endsAt != null && RichPush.timer(context, tag, id, title, body, endsAt.longValue(),
+          ? endsAt != null && RichPush.timer(context, tag, id, title, body,
+              startsAt == null ? 0 : startsAt.longValue(), endsAt.longValue(), format,
               !Boolean.FALSE.equals(call.argument("dismissOnExpire")))
           : RichPush.progress(context, tag, id, title, body,
               value == null ? 0 : value.doubleValue(), max == null ? 100 : max.doubleValue(),

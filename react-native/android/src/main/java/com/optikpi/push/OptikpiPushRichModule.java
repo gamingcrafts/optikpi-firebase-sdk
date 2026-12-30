@@ -51,10 +51,10 @@ public final class OptikpiPushRichModule extends ReactContextBaseJavaModule {
   /** RichPush.timer for the Notifee notification {@code notifeeId}, off the JS thread. */
   @ReactMethod
   public void timer(
-      String notifeeId, String title, String body, double endsAt, boolean dismissOnExpire,
-      Promise promise) {
+      String notifeeId, String title, String body, double startsAt, double endsAt, String format,
+      boolean dismissOnExpire, Promise promise) {
     WORKER.execute(() -> promise.resolve(RichPush.timer(getReactApplicationContext(), null,
-        notifeeId.hashCode(), title, body, (long) endsAt, dismissOnExpire)));
+        notifeeId.hashCode(), title, body, (long) startsAt, (long) endsAt, format, dismissOnExpire)));
   }
 
   /** RichPush.progress for the Notifee notification {@code notifeeId}, off the JS thread. */

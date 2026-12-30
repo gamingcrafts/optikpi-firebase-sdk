@@ -38,6 +38,18 @@ void main() {
     expect(details.actions, isEmpty);
   });
 
+  test("a timer push doesn't count down before its start", () {
+    final details = android({
+      'notification_type': 'timer',
+      'timer_start_at': '4102444800000',
+      'timer_end_at': '4102448400000',
+    });
+    expect(details.usesChronometer, isFalse);
+    expect(details.chronometerCountDown, isFalse);
+    expect(details.when, isNull);
+    expect(details.timeoutAfter, isNotNull);
+  });
+
   test('a timer push counts down and is removed at its end', () {
     final details = android({'notification_type': 'timer', 'timer_end_at': '1767225600000'});
     expect(details.when, 1767225600000);

@@ -335,7 +335,15 @@ async function drawMeter(notification, data, title, body) {
   }
   try {
     const isDrawn = isTimer
-      ? await rich.timer(notification.id, title ?? null, body ?? null, style.endsAt, style.dismissOnExpire)
+      ? await rich.timer(
+          notification.id,
+          title ?? null,
+          body ?? null,
+          style.startsAt ?? 0,
+          style.endsAt,
+          style.timerFormat,
+          style.dismissOnExpire
+        )
       : await rich.progress(
           notification.id,
           title ?? null,

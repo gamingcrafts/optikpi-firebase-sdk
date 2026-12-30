@@ -160,7 +160,7 @@ OptikpiPush.showTest(this, Map.of(
 The fields are in [`../contract/push-payload.md`](../contract/push-payload.md#push-styles)
 (the fields OptiKPI's push composer sends).
 
-- **Timer**: a live countdown in the header; with `dismiss_on_expire` (the default) the push is
+- **Timer**: a live countdown, standing still until `timer_start_at`; with `dismiss_on_expire` (the default) the push is
   removed at the end, and one that arrives after its end isn't shown.
 - **Progress**: a progress bar; `indeterminate` is a moving bar.
 - **Carousel**: one image at a time in the expanded notification (up to 5), with previous/next

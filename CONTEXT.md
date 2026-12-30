@@ -42,9 +42,9 @@ is already in customers' apps. This repo copies its shape on purpose:
 ## Decisions to confirm with OptiKPI
 
 - **Push style fields** are the ones OptiKPI's composer already sends (`notification_type`,
-  `timer_end_at`, `dismiss_on_expire`, `progress_current`, `progress_max`, `progress_direction`,
-  `carousel`, `bannerTextOverlay`, `bannerTextPosition`), as the casino app reads them. `timer_format`
-  and stepping progress aren't drawn yet: see the contract's *Not drawn yet*.
+  `timer_start_at`, `timer_end_at`, `timer_format`, `dismiss_on_expire`, `progress_current`, `progress_max`, `progress_direction`,
+  `carousel`, `bannerTextOverlay`, `bannerTextPosition`), as the casino app reads them. Some timer
+  formats and stepping progress aren't drawn yet: see the contract's *Not drawn yet*.
 - **Only OptiKPI's pushes.** Every SDK acts only on pushes with a tracking id or `optikpiKey`,
   and takes over none of the app's handlers unless asked (see each README).
 - **Data-only pushes to Android, `notification` + `mutable-content` to iOS.** Only a push the SDK

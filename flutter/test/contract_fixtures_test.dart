@@ -122,6 +122,8 @@ void main() {
       final got = {
         'type': style.name,
         'endsAt': style.endsAt,
+        'startsAt': style.startsAt,
+        'timerFormat': style.timerFormat,
         'dismissOnExpire': style.dismissOnExpire,
         'progressValue': style.progressValue,
         'progressMax': style.progressMax,
