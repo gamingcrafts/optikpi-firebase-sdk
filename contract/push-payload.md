@@ -67,7 +67,7 @@ unknown layout version drawn as a plain push, one renderer per platform. Until t
 | `buttons` | JSON string, array of buttons (below). Browsers show at most `Notification.maxActions` (often 2; Safari 0). |
 | `url` | Where a tap goes. A path on the operator's site or app, an http(s) URL, or `app://<name>`. |
 | `webUrl` | Web only: where a tap goes on the web when it differs from the apps' `url`. An http(s) URL. Android and iOS ignore it. |
-| `clickLink` | OptiKPI's campaign redirect link (data-only pushes). It records the click itself. |
+| `clickLink` | OptiKPI's campaign redirect link (data-only pushes, and normal pushes to apps). It records the click itself. |
 | `ctaLink` | Older name of `clickLink` (Android). |
 | `analyticsLabel` (or `analytics_label`, `trackingId`; Android also `notification_id`) | The tracking ID sent with impression and click. |
 | `optikpiKey` | Sent by OptiKPI's provider on every push (blank on a Library "Send test"). |
@@ -82,6 +82,9 @@ the app, so it isn't drawn twice.
 **Tap target**, first one present: `data.webUrl` (web), `data.url`, `data.click_action`, `fcmOptions.link` (web),
 `data.clickLink`, `data.ctaLink` (Android). Web then tries the first URL in the body, else its
 `defaultPath`, and fixes sender typos like `https//host`; Android just opens the app.
+
+On a push Android drew itself, the Java SDK opens only app paths and, from 0.4.1, OptiKPI's own
+campaign links: any app can start the launch activity with made-up push data.
 
 A target `app://<name>` is mapped through the operator's `appLinks`, as for a `deeplink` button. A
 name that isn't in `appLinks` is left as it is: the app's open handler gets `app://<name>`, and the

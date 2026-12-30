@@ -361,6 +361,21 @@ public final class PushPayload {
         || (!target.equals(read(data, "clickLink")) && !target.equals(read(data, "ctaLink")));
   }
 
+  /** Where OptiKPI's campaign links live: production and demo (dev's is plain http). The slash ends the host. */
+  private static final String[] CAMPAIGN_LINK_PREFIXES = {
+      "https://op7i.com/", "https://demo-click.optikpi.com/"};
+
+  /**
+   * True for a link on OptiKPI's own redirect hosts. It leads only where an OptiKPI campaign points,
+   * so it's safe to open from a launch intent that can't prove where it came from.
+   */
+  static boolean isCampaignLink(@NonNull String value) {
+    for (String prefix : CAMPAIGN_LINK_PREFIXES) {
+      if (value.startsWith(prefix)) return true;
+    }
+    return false;
+  }
+
   /** The push's buttons, in order (at most 3); entries without a label or known type are left out. */
   @NonNull
   public static List<Button> buttons(@Nullable Map<String, String> data) {

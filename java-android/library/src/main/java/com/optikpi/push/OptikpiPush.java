@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class OptikpiPush {
   /** Kept equal to java-android/CHANGELOG.md and the release tag (`java-android-v…`, see VersionTest). */
-  public static final String VERSION = "0.4.0";
+  public static final String VERSION = "0.4.1";
   static final String TAG = "OptikpiPush";
   static final String EXTRA_PAYLOAD = "optikpi_push_payload";
   static final String EXTRA_BUTTON_INDEX = "optikpi_push_button";
@@ -314,7 +314,8 @@ public final class OptikpiPush {
    *
    * <p>Any app can start the launch activity, so only a tap on a notification this SDK drew
    * (it carries a per-install secret) may open a URL. A tap on a push Android drew itself in the
-   * background can't carry the secret: it opens only paths inside the app.
+   * background can't carry the secret: it opens only paths inside the app and OptiKPI's own
+   * campaign links.
    */
   public static boolean handleIntent(@NonNull Activity activity, @Nullable Intent intent) {
     // Reopened from recent apps, Android hands back the intent the tap already used.
@@ -360,9 +361,11 @@ public final class OptikpiPush {
       target = PushPayload.resolveAppLink(PushPayload.tapTarget(data), current.appLinks);
       isClick = PushPayload.shouldTrackTapClick(data);
     }
-    if (target != null && !isDrawnBySdk && !PushPayload.isAppPath(target)) {
-      debug("not opening " + target + ": a tap on a push Android drew opens only app paths");
+    if (target != null && !isDrawnBySdk
+        && !PushPayload.isAppPath(target) && !PushPayload.isCampaignLink(target)) {
+      debug("not opening " + target + ": a tap on a push Android drew opens only app paths and campaign links");
       target = null;
+      isClick = true; // The redirect that would have counted it never runs.
     }
     // Open first: the reports go out in the background and never hold up the tap.
     if (target != null) open(activity, target, current.openListener);

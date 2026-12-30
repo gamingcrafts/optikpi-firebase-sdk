@@ -16,7 +16,7 @@ git submodule add -b java-android-v0 https://github.com/gamingcrafts/optikpi-fir
 ```
 
 To take the newest release: `git submodule update --remote third_party/optikpi-firebase-sdk`,
-commit, build. To pin one release, check out its tag (`java-android-v0.4.0`, see
+commit, build. To pin one release, check out its tag (`java-android-v0.4.1`, see
 [`CHANGELOG.md`](CHANGELOG.md)) instead.
 
 Then:
@@ -61,7 +61,7 @@ first opened it, which was already handled.
 OptiKPI push taps and returns false for anything else. A tap on a notification the SDK drew
 carries a secret made once per install, so another app can't start your activity with a made-up
 push and a URL of its choice. A tap on a push Android drew itself in the background can't carry
-it, so that one opens only paths inside your app (`/...`), not URLs.
+it, so that one opens only paths inside your app (`/...`) and OptiKPI's campaign links, not other URLs.
 
 A tap doesn't clear the activities above the launch activity, so the screen the player is on
 stays. With the default launch mode, a tap while the app is open starts the launch activity
