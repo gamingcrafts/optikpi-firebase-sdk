@@ -361,9 +361,9 @@ public final class PushPayload {
         || (!target.equals(read(data, "clickLink")) && !target.equals(read(data, "ctaLink")));
   }
 
-  /** Where OptiKPI's campaign links live: production, demo, dev. The slash ends the host. */
+  /** Where OptiKPI's campaign links live: production and demo (dev's is plain http). The slash ends the host. */
   private static final String[] CAMPAIGN_LINK_PREFIXES = {
-      "https://op7i.com/", "https://demo-click.optikpi.com/", "http://dev-link.optikpi.com/"};
+      "https://op7i.com/", "https://demo-click.optikpi.com/"};
 
   /**
    * True for a link on OptiKPI's own redirect hosts. It leads only where an OptiKPI campaign points,

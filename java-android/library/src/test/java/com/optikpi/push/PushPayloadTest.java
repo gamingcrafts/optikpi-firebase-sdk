@@ -107,11 +107,11 @@ public class PushPayloadTest {
   @Test
   public void onlyOptikpisOwnRedirectHostsAreCampaignLinks() {
     for (String link : new String[] {
-        "https://op7i.com/Ab12_-xYz9", "https://demo-click.optikpi.com/a", "http://dev-link.optikpi.com/a"}) {
+        "https://op7i.com/Ab12_-xYz9", "https://demo-click.optikpi.com/a"}) {
       assertTrue(link, PushPayload.isCampaignLink(link));
     }
     for (String link : new String[] {
-        "https://evil.example/", "http://op7i.com/a", "https://op7i.com.evil.example/a", "https://op7i.com@evil.example/a",
+        "https://evil.example/", "http://op7i.com/a", "http://dev-link.optikpi.com/a", "https://op7i.com.evil.example/a", "https://op7i.com@evil.example/a",
         "https://op7i.com:8443/a", "https://op7i.com", "https://evil.example/https://op7i.com/a", "https://x.op7i.com/a",
         "https://app.optikpi.com/a", "//op7i.com/a", "/op7i.com/a", " https://op7i.com/a", ""}) {
       assertFalse(link, PushPayload.isCampaignLink(link));

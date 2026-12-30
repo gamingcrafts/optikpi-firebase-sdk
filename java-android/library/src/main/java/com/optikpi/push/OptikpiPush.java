@@ -365,6 +365,7 @@ public final class OptikpiPush {
         && !PushPayload.isAppPath(target) && !PushPayload.isCampaignLink(target)) {
       debug("not opening " + target + ": a tap on a push Android drew opens only app paths and campaign links");
       target = null;
+      isClick = true; // The redirect that would have counted it never runs.
     }
     // Open first: the reports go out in the background and never hold up the tap.
     if (target != null) open(activity, target, current.openListener);
