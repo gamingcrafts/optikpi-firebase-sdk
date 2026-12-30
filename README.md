@@ -9,7 +9,7 @@ behaves the same everywhere.
 | Platform | Folder | Status | Channel apps pin | Latest release |
 |---|---|---|---|---|
 | Web (JS) | [`js/`](js/) | Available | `js-v0` | `js-v0.3.0` |
-| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.4.0` |
+| Java Android | [`java-android/`](java-android/) | Available | `java-android-v0` | `java-android-v0.4.1` |
 | Flutter (Android, iOS) | [`flutter/`](flutter/) | Available | `flutter-v0` | `flutter-v0.4.0` |
 | React Native (Android, iOS) | [`react-native/`](react-native/) | Available | `react-native-v0` | `react-native-v0.4.1` |
 | iOS Notification Service Extension | [`ios-notification-service/`](ios-notification-service/) | Available, for Flutter and React Native apps | `ios-extension-v0` | `ios-extension-v0.1.0` |
