@@ -46,10 +46,14 @@ into your source.
 
 ## Integration
 
-You need: your Firebase web config and VAPID key (Firebase console → Project settings → Cloud
-Messaging), and the Firebase project's server key set up in OptiKPI.
+**Before you start:** your app already gets its FCM token, has permission to show notifications, and
+sends the token to OptiKPI in the player's profile (`push_token`). The SDK only handles delivery: it
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
 
-**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root:
+You need your Firebase web config, and the same Firebase project's service account key set up in OptiKPI.
+
+**1. Service worker.** Create `/firebase-messaging-sw.js` in your site's root. Firebase's `getToken`
+registers that file by itself; if your site registers another one, put these lines there:
 
 ```js
 importScripts("https://cdn.jsdelivr.net/gh/gamingcrafts/optikpi-firebase-sdk@js-v0/optikpi-push-sw.js");
@@ -63,19 +67,7 @@ OptikpiPushSW.init({
 });
 ```
 
-**2. After login**, get the token and send it to your server:
-
-```js
-import { initOptikpiPush } from "@optikpi/push-web";
-
-const token = await initOptikpiPush({ firebaseConfig, vapidKey });
-await fetch("/api/push-token", { method: "POST", body: JSON.stringify({ token }) });
-```
-
-It rejects when the browser has no push support or the player declines; catch it and carry on.
-Safari and iOS only show the permission prompt from a tap, so there call it from a button.
-
-**3. On every page load**, before login too, install the page listener. While a page is open,
+**2. On every page load**, install the page listener. While a page is open,
 Firebase delivers pushes to it instead of drawing them: without the listener those pushes aren't
 shown. It also lets a tapped push navigate an open tab with your router (without a router, the
 SDK does a full page load):
@@ -85,25 +77,19 @@ import { listenForNotificationClicks } from "@optikpi/push-web";
 listenForNotificationClicks((url) => router.push(url));
 ```
 
-**4. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
-If you want them to stop, call `logoutOptikpiPush` to end
-the browser's push subscription and clear the token from the player's profile. The next
-`initOptikpiPush` returns a token to send again.
+If the page has its own Firebase `onMessage` handler, skip OptiKPI's pushes in it
+(`isOptikpiPush(payload.data)`), or they can show twice.
 
-```js
-import { logoutOptikpiPush } from "@optikpi/push-web";
-await logoutOptikpiPush();
-```
+**3. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither,
+nothing is reported), your server forwards the JSON body to your OptiKPI ingest URL with
+`Authorization: Bearer <ingest token>`. Keep the ingest token on the server. The body's fields are in
+[`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
+tried again (twice right away, then with the next push or tap), so the endpoint may get the
+same report more than once; OptiKPI counts it once.
 
-**5. Your server** saves the token. With only `apiKey`, reports don't need it; with neither `apiKey`
-nor `trackUrl`, nothing is reported:
-
-- **Token**: save it as the player's `push_token` in the customer profile you send OptiKPI.
-- **Tracking** (only with `trackUrl`, in place of the direct reports): forward the JSON body to your OptiKPI ingest URL with
-  `Authorization: Bearer <ingest token>`. Keep the token on the server. The body's fields are in
-  [`../contract/push-payload.md`](../contract/push-payload.md#tracking). A report that fails is
-  tried again (twice right away, then with the next push or tap), so the endpoint may get the
-  same report more than once; OptiKPI counts it once.
+The SDK also has optional helpers (`initOptikpiPush` asks for permission, registers the worker and returns
+the token; `logoutOptikpiPush` ends it) for apps without their own Firebase token code. You don't need
+them otherwise.
 
 ## Options
 

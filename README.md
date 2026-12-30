@@ -41,10 +41,9 @@ OptikpiPushSW.init({ firebaseConfig, apiKey: "<your SDK key>" }); // reports to 
 ```
 
 ```js
-import { initOptikpiPush, listenForNotificationClicks } from "@optikpi/push-web";
+import { listenForNotificationClicks } from "@optikpi/push-web";
 
-listenForNotificationClicks((url) => router.push(url));        // every page load
-const token = await initOptikpiPush({ firebaseConfig, vapidKey }); // after login: send to your server
+listenForNotificationClicks((url) => router.push(url)); // every page load
 ```
 
 All steps and options are in [`js/README.md`](js/README.md).
@@ -60,7 +59,8 @@ OptikpiPush.init(this, new OptikpiPush.Config.Builder()
     .onOpen((activity, target) -> router.open(activity, target))
     .build());                                                   // Application.onCreate
 
-OptikpiPush.getToken(token -> sendTokenToYourServer(token));     // after login
+// Launch activity, in onCreate (when savedInstanceState == null) and onNewIntent: opens taps
+OptikpiPush.handleIntent(this, intent);
 ```
 
 All steps and options are in [`java-android/README.md`](java-android/README.md).
@@ -69,8 +69,8 @@ All steps and options are in [`java-android/README.md`](java-android/README.md).
 
 ```dart
 await OptikpiPush.init(apiKey: '<your SDK key>',
-    onOpen: (target) => router.go(target));                     // after Firebase.initializeApp
-final token = await OptikpiPush.getToken();                      // after login
+    onOpen: (target) => router.go(target),
+    registerBackgroundHandler: true);                           // after Firebase.initializeApp
 ```
 
 React Native is the same shape: `OptikpiPush.configure(...)` in `index.js`, `OptikpiPush.start({ onOpen })`
@@ -78,10 +78,11 @@ once navigation is ready. See [`flutter/README.md`](flutter/README.md) and
 [`react-native/README.md`](react-native/README.md); iOS apps also add the
 [Notification Service Extension](ios-notification-service/).
 
-### Your server
+### Tokens and reports
 
-For every platform, your server stores the player's push token in the customer profile it sends
-OptiKPI. It needs nothing for reports (the iOS extension takes the key in its `Info.plist`): with `apiKey` (a `webhook` key made for your apps, never the
+The SDKs don't manage push tokens: your app gets its FCM token as it does today and sends it to
+OptiKPI in the player's profile, as `push_token` (web), `android_push_token` or `ios_push_token`.
+Your server needs nothing for reports (the iOS extension takes the key in its `Info.plist`): with `apiKey` (a `webhook` key made for your apps, never the
 `data` key) the SDK sends them straight to OptiKPI. To have them pass through your server instead,
 set `trackUrl` and forward each report to OptiKPI's ingest URL with your key. See [`contract/push-payload.md`](contract/push-payload.md#tracking).
 

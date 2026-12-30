@@ -67,6 +67,10 @@ UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDe
 
 ## Integrate
 
+**Before you start:** your app already gets its FCM token, has permission to show notifications, and
+sends the token to OptiKPI in the player's profile (`android_push_token` or `ios_push_token`). The SDK only handles delivery: it
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
+
 **1. At app start**, after Firebase:
 
 ```dart
@@ -78,7 +82,6 @@ Future<void> main() async {
     appLinks: {'deposit': '/wallet/deposit'},             // app://deposit links (push or button)
     customActionRoutes: {'wallet': '/wallet'},            // custom button actions
     onOpen: (target) => router.go(target),                // a path or an http(s) URL
-    onNewToken: sendTokenToYourServer,
     androidIcon: '@drawable/ic_stat_notification',        // white on transparent
     registerBackgroundHandler: true,                      // see below
   );
@@ -137,31 +140,8 @@ On a tap, the SDK opens the target first and sends the impression and click alon
 slow network never holds up the tap. The tap that launched the app is handled once, even if
 `init` runs again.
 
-**2. After login**, ask for permission, then send the token to your server:
-
-```dart
-if (await OptikpiPush.requestPermission()) {
-  final token = await OptikpiPush.getToken();
-  if (token != null) await sendTokenToYourServer(token);
-}
-```
-
-**3. On logout** you don't need to do anything: keep the token, so pushes still reach the device.
-If you want them to stop, delete the token and clear
-it from the player's profile:
-
-```dart
-await OptikpiPush.logout();
-```
-
-Firebase later makes a new token and passes it to `onNewToken`: if you deleted the token, don't
-send the new one until the next login.
-
-**4. Your server** saves the token as the player's push token in the customer profile it sends
-OptiKPI.
-
-**5. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither, nothing is reported), your server forwards the JSON body to OptiKPI's ingest URL with
-`Authorization: Bearer <ingest token>`. The token stays on the server.
+**2. Only if you set `trackUrl`** (with only `apiKey`, reports go straight to OptiKPI; with neither, nothing is reported), your server forwards the JSON body to OptiKPI's ingest URL with
+`Authorization: Bearer <ingest token>`. The ingest token stays on the server.
 
 However reports are sent: `trackingHeaders` adds
 headers your endpoint needs; `reportFields` copies push data keys (such as `environment`) into
@@ -169,6 +149,9 @@ the report's body, also when it's resent. Every report carries `x-sdk-version: o
 A report that fails (no network, server down) is kept and sent again after the next report that
 gets through, or at the next `init`, so the endpoint may get the same report more than once;
 OptiKPI counts it once.
+
+The SDK also has optional helpers (`requestPermission`, `getToken`, `onNewToken`, `logout`) for apps without their own Firebase token code. You don't need
+them otherwise.
 
 ## What draws what
 

@@ -57,6 +57,10 @@ pictures, the timer and progress lines and impression reports on pushes iOS draw
 
 ## Integrate
 
+**Before you start:** your app already gets its FCM token, has permission to show notifications, and
+sends the token to OptiKPI in the player's profile (`android_push_token` or `ios_push_token`). The SDK only handles delivery: it
+shows OptiKPI's pushes, opens their taps and reports impressions and clicks.
+
 At the top of `index.js`, before `AppRegistry.registerComponent`, because a push can arrive in
 the background with no screen mounted:
 
@@ -73,29 +77,18 @@ OptikpiPush.configure({
 });
 ```
 
-Once navigation is ready, start it and ask for permission at a moment that suits your app:
+Once navigation is ready, start it:
 
 ```js
 useEffect(() => {
   const started = OptikpiPush.start({
     onOpen: (target) => navigate(target),       // "/wallet" or a web URL
-    onNewToken: (token) => api.saveFcmToken(token),
     // The launch tap is handed out once and start() reads it; your own goes back to you:
     onOtherInitialNotification: (initial) => handleMyLaunch(initial), // Notifee's
     onOtherInitialMessage: (message) => handleMyLaunch(message),      // Firebase's
   });
   return () => { started.then((stop) => stop()); };
 }, []);
-
-// e.g. after login
-if (await OptikpiPush.requestPermission()) {
-  const token = await OptikpiPush.getToken();
-  if (token) await api.saveFcmToken(token);
-}
-
-// Logout: keep the token, so pushes still reach the device. Only if they should stop:
-// await OptikpiPush.logout();  (clear the token from the player's profile, and don't send a
-// new one until the next login)
 ```
 
 Taps that arrive before `start`, such as the tap that launched the app, wait and open once
@@ -124,6 +117,9 @@ notifee.onBackgroundEvent(async (event) => {
 
 Without either, data-only pushes aren't drawn in the background. Foreground listeners
 (`onMessage`, `notifee.onForegroundEvent`) allow many, so the app's own keep working.
+
+The SDK also has optional helpers (`requestPermission`, `getToken`, `onNewToken`, `logout`) for apps without their own Firebase token code. You don't need
+them otherwise.
 
 ## What draws what
 
