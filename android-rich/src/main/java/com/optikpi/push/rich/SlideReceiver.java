@@ -6,7 +6,8 @@ import android.content.Intent;
 
 /**
  * Shows another carousel slide: on an arrow tap (which stops the automatic rotation) and on each
- * automatic flip. Register it in the manifest of the SDK that uses {@link RichPush}.
+ * automatic flip. Also redraws a timer push at its start
+ * ({@link RichPush#redrawTimer}). Register it in the manifest of the SDK that uses {@link RichPush}.
  */
 public final class SlideReceiver extends BroadcastReceiver {
   static final String EXTRA_TAG = "optikpi_push_rich_tag";
@@ -21,6 +22,10 @@ public final class SlideReceiver extends BroadcastReceiver {
     int id = intent.getIntExtra(EXTRA_ID, 0);
     int autoFlipsLeft = intent.getIntExtra(EXTRA_AUTO_FLIPS_LEFT, 0);
     Context app = context.getApplicationContext();
+    if (intent.getData().getPath().endsWith("/" + RichPush.TIMER_KIND)) {
+      RichPush.redrawTimer(app, tag, id, intent);
+      return;
+    }
     // An arrow: the player took over.
     if (!intent.getData().getPath().endsWith("/auto")) RichPush.cancelAutoFlip(app, tag, id);
     // Small files from the cache: quick enough for a receiver.
