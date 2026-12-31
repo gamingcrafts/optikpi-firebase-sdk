@@ -145,6 +145,8 @@ function numberOrNull(value) {
 const PLAIN = Object.freeze({
   type: "plain",
   endsAt: null,
+  startsAt: null,
+  timerFormat: null,
   dismissOnExpire: null,
   progressValue: null,
   progressMax: null,
@@ -154,6 +156,7 @@ const PLAIN = Object.freeze({
   textPosition: null,
 });
 const PROGRESS_DIRECTIONS = ["increment", "decrement", "static", "indeterminate"];
+const TIMER_FORMATS = ["ss", "mm:ss", "HH:mm:ss", "dd:HH:mm:ss"];
 const BANNER_TEXT_POSITIONS = ["top", "center", "bottom"];
 
 /** `true`, `1` or `yes` (any case); missing is `fallback`. */
@@ -173,10 +176,14 @@ export function pushStyle(data) {
   if (notificationType === "timer") {
     const endsAt = timerEnd(read(data, "timer_end_at"));
     if (endsAt == null) return { ...PLAIN };
+    const startsAt = timerEnd(read(data, "timer_start_at"));
+    const format = read(data, "timer_format")?.toLowerCase();
     return {
       ...PLAIN,
       type: "timer",
       endsAt,
+      startsAt: startsAt == null || startsAt >= endsAt ? null : startsAt,
+      timerFormat: TIMER_FORMATS.find((known) => known.toLowerCase() === format) ?? "mm:ss",
       dismissOnExpire: flag(read(data, "dismiss_on_expire"), true),
     };
   }
@@ -217,7 +224,7 @@ const ISO_TIME =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|z|([+-])(\d{2}):?(\d{2}))$/;
 
 /**
- * The timer's end in epoch milliseconds: epoch milliseconds or seconds (digits only, at most 13;
+ * A timer's end (or start) in epoch milliseconds: epoch milliseconds or seconds (digits only, at most 13;
  * fewer than 12 means seconds), or an ISO 8601 time with `Z` or an offset. Else null.
  */
 export function timerEnd(end) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.1
+
+- Android: a timer push no longer counts down before its `timer_start_at`. Until then it shows the
+  whole duration, standing still, in `timer_format`. No new permission is needed.
+- Android: a timer or progress push without pictures no longer sometimes stays without OptiKPI's
+  countdown or bar (Android hadn't listed the notification yet).
+- Android: `timer_format` `HH:mm:ss` keeps its leading zeros (`01:59:45`, `00:05:00`). `mm:ss` from an
+  hour, `ss` and `dd:HH:mm:ss` still run in Android's own format (contract, *Timer countdown on Android*).
+
 ## 0.4.0
 
 - A tap on a push whose target is `app://<name>` (`data.url`) opens that name's path from `appLinks`,

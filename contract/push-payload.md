@@ -127,7 +127,8 @@ A push without them is drawn as a plain push.
 | `notification_type` | `timer` or `progress_bar` (any letter case). Absent or anything else: the picture styles below. |
 | `timer_end_at` | When the offer ends: epoch milliseconds, epoch seconds (fewer than 12 digits; digits only, at most 13), or an ISO 8601 time with `Z` or an offset, e.g. `2026-01-01T05:00:00+05:00`. |
 | `dismiss_on_expire` | `true`, `1` or `yes` (any case) removes the timer push at its end; anything else keeps it. Default `true`. |
-| `timer_format` | `ss`, `mm:ss`, `HH:mm:ss` or `dd:HH:mm:ss`. Not read: see *Not drawn yet*. |
+| `timer_start_at` | When the countdown starts, written like `timer_end_at`. Missing, unusable, or not before the end: it runs from arrival. |
+| `timer_format` | `ss`, `mm:ss`, `HH:mm:ss` or `dd:HH:mm:ss` (any case); anything else is `mm:ss`. How far Android follows it: *Timer countdown on Android*. |
 | `progress_current`, `progress_max` | Numbers. `progress_max` defaults to 100 and is at least 1; `progress_current` defaults to 0 and is clamped to `0…progress_max`. |
 | `progress_direction` | `increment`, `decrement`, `static` or `indeterminate` (any case); anything else is `static`. |
 | `carousel` | JSON string `{"transition": "auto" \| "manual", "images": ["https://…", …]}`. |
@@ -151,17 +152,31 @@ How each platform draws them:
 
 | Style | Android (Java, Flutter, React Native) | Web | iOS (Flutter, React Native) |
 |---|---|---|---|
-| `timer` | As OptiKPI's preview: under the text, a live countdown (`5:00`) in the accent colour and `remaining`; the picture beside the title and the banner below. Removed at the end when `dismiss_on_expire`. Until that view is drawn (or if Android refuses it), a countdown in the header. | `⏱` and the end's local time under the body; notification `timestamp` set to the end. | The same `⏱` line. |
+| `timer` | As OptiKPI's preview: under the text, a live countdown (`05:00`) in the accent colour and `remaining`; the picture beside the title and the banner below. Removed at the end when `dismiss_on_expire`. Until that view is drawn (or if Android refuses it), a countdown in the header. | `⏱` and the end's local time under the body; notification `timestamp` set to the end. | The same `⏱` line. |
 | `progress` | As OptiKPI's preview: the percentage and `Progress` over a rounded bar in the accent colour; `indeterminate` is a moving bar with no percentage. Until that view is drawn, the system progress bar. | A text bar under the body, e.g. `▰▰▰▰▰▰▱▱▱▱ 60%` (none for `indeterminate`). | The same text bar. |
 | `carousel` | The expanded notification shows one image at a time with previous/next arrows and dots; `transition: auto` also flips about every 5 seconds, later when Android delays the alarm (20 flips at most; an arrow tap stops it). Until it's drawn, or when it can't be, the first image as the banner. | The first image as the banner. | The first image as the attachment. |
 | `bannerOverlay` | Title and body drawn over the banner at `bannerTextPosition`. | Banner with the text above it. | The banner as the attachment. |
+
+**Timer countdown on Android.** Before `timer_start_at` the push shows the whole duration, standing
+still, in `timer_format` (`120:00 remaining`), as OptiKPI's preview does. At the start it becomes a
+live countdown to `timer_end_at`. The swap is an alarm that doesn't wake a sleeping phone and needs no
+permission. If Android still holds it back (battery saver), the push stands still a little longer;
+the time it then counts is right. While it runs, Android itself draws the digits (nothing else ticks while the app is closed):
+
+| `timer_format` | Under an hour | From an hour |
+|---|---|---|
+| `mm:ss` | `05:00` | `1:59:45` |
+| `HH:mm:ss` | `00:05:00` | `01:59:45` |
+| `ss`, `dd:HH:mm:ss` | as `mm:ss` | as `mm:ss` |
 
 The text bar is 10 cells: `round(value / max × 10)` filled (`▰`), the rest empty (`▱`), then the
 percentage, rounded.
 
 **Not drawn yet** (the OptiKPI casino app's own Android code does these; the SDKs read the fields
 where noted, so a later version can add them):
-- `timer_format`: Android counts down as `m:ss`, or `h:mm:ss` from an hour, whatever the format.
+- `timer_format` `ss` and `dd:HH:mm:ss`, and `mm:ss` from an hour, while the countdown runs (*Timer
+  countdown on Android*).
+- `timer_start_at` on the web and iOS: they show the end's time, not a countdown.
 - `progress_direction` `increment` / `decrement`: the bar stays at `progress_current`; it doesn't
   step through `update_thresholds` over time.
 

@@ -55,6 +55,16 @@ public final class RichPush {
   public static final String BANNER_OVERLAY = "bannerOverlay";
 
   private static final String TAG = "OptikpiPush";
+  /** The alarm that draws a timer push again ({@link #redrawTimer}). */
+  static final String TIMER_KIND = "timer";
+  private static final String EXTRA_TITLE = "optikpi_push_rich_title";
+  private static final String EXTRA_BODY = "optikpi_push_rich_body";
+  private static final String EXTRA_STARTS_AT = "optikpi_push_rich_starts_at";
+  private static final String EXTRA_FORMAT = "optikpi_push_rich_format";
+  private static final String EXTRA_REDRAW_AT = "optikpi_push_rich_redraw_at";
+  private static final String EXTRA_DISMISS_ON_EXPIRE = "optikpi_push_rich_dismiss_on_expire";
+  /** On the notification and its alarm: an alarm never redraws a newer push with the same id. */
+  private static final String EXTRA_ENDS_AT = "optikpi_push_rich_ends_at";
   /** How long each slide shows in an {@code auto} carousel. */
   // Android holds an alarm less than ~5 s ahead to 5 s, and an inexact one (no exact-alarm
   // permission) can come later still.
@@ -72,6 +82,7 @@ public final class RichPush {
   private static final String EXTRA_PICTURE_ICON = "android.pictureIcon";
   /** setProgressBar resolution: 2.5 of 4 still draws as 62.5%. */
   private static final int PROGRESS_SCALE = 1000;
+  private static final long POSTED_WAIT_MS = 1_000;
   private static final ExecutorService DOWNLOADS = Executors.newCachedThreadPool();
   /** Downloads {@link #prefetch} started, by {@link #key}, until {@link #decorate} takes them. */
   private static final Map<String, Prefetch> PREFETCHED = new ConcurrentHashMap<>();
@@ -252,12 +263,94 @@ public final class RichPush {
 
   /**
    * Gives the posted timer push ({@code tag}, {@code id}) OptiKPI's countdown line under its text
-   * ("5:00 remaining"), counting down to {@code endsAt} (epoch ms). Its picture and banner stay.
+   * ("05:00 remaining"), counting down to {@code endsAt} (epoch ms). Its picture and banner stay.
    * False when it is left as posted (the notification is gone or the view was refused).
    */
   public static boolean timer(
       Context context, String tag, int id, String title, String body, long endsAt, boolean dismissOnExpire) {
-    return meter(context, tag, id, title, body, endsAt, dismissOnExpire, 0, 1, false);
+    return timer(context, tag, id, title, body, 0, endsAt, null, dismissOnExpire);
+  }
+
+  /**
+   * The same, in {@code format} ({@code timer_format}) as far as Android can. Until {@code startsAt}
+   * (epoch ms, 0 for none) the whole duration stands still; an alarm then starts the countdown.
+   */
+  public static boolean timer(
+      Context context, String tag, int id, String title, String body, long startsAt, long endsAt,
+      String format, boolean dismissOnExpire) {
+    Context app = context.getApplicationContext();
+    StatusBarNotification posted = awaitPosted(app, tag, id);
+    if (posted == null) return false;
+    Notification notification = posted.getNotification();
+    Bitmap icon = largeIcon(app, notification);
+    Bitmap banner = bigPicture(app, notification.extras);
+    if (Countdown.nextRedraw(System.currentTimeMillis(), startsAt, endsAt, format) > 0) {
+      // The redraw can't take them back out of the view. Kept a day past the end.
+      deleteOldFiles(app);
+      // One it doesn't have is deleted: a push it replaced (same tag and id) may have left its own.
+      File iconFile = iconFile(app, tag, id);
+      if (icon == null || !savePng(iconFile, icon)) iconFile.delete();
+      else keepUntil(iconFile, endsAt);
+      File bannerFile = slideFile(app, tag, id, 0);
+      if (banner == null || !save(bannerFile, banner)) bannerFile.delete();
+      else keepUntil(bannerFile, endsAt);
+    }
+    return drawTimer(app, posted, posted.getPostTime(), title, body, icon, banner, startsAt, endsAt,
+        format, dismissOnExpire);
+  }
+
+  /** The alarm {@link #drawTimer} set: the timer started, or its leading zeros change. */
+  static void redrawTimer(Context app, String tag, int id, Intent alarm) {
+    StatusBarNotification posted = find(app, tag, id);
+    long endsAt = alarm.getLongExtra(EXTRA_ENDS_AT, 0);
+    // Tapped, dismissed, or another push took its id.
+    if (posted == null || posted.getNotification().extras.getLong(EXTRA_ENDS_AT) != endsAt) return;
+    long redrawAt = alarm.getLongExtra(EXTRA_REDRAW_AT, 0);
+    if (System.currentTimeMillis() < redrawAt) {
+      scheduleRedraw(app, redrawAt, new Intent(alarm));
+      return;
+    }
+    drawTimer(app, posted, posted.getNotification().when, alarm.getStringExtra(EXTRA_TITLE),
+        alarm.getStringExtra(EXTRA_BODY), BitmapFactory.decodeFile(iconFile(app, tag, id).getPath()),
+        BitmapFactory.decodeFile(slideFile(app, tag, id, 0).getPath()),
+        alarm.getLongExtra(EXTRA_STARTS_AT, 0), endsAt, alarm.getStringExtra(EXTRA_FORMAT),
+        alarm.getBooleanExtra(EXTRA_DISMISS_ON_EXPIRE, true));
+  }
+
+  private static boolean drawTimer(
+      Context app, StatusBarNotification posted, long when, String title, String body, Bitmap icon,
+      Bitmap banner, long startsAt, long endsAt, String format, boolean dismissOnExpire) {
+    long now = System.currentTimeMillis();
+    if (dismissOnExpire && endsAt <= now) return false;
+    Notification.Builder builder = meterBuilder(app, posted, when,
+        timerView(app, false, title, body, icon, null, now, startsAt, endsAt, format),
+        timerView(app, true, title, body, icon, banner, now, startsAt, endsAt, format));
+    builder.getExtras().putLong(EXTRA_ENDS_AT, endsAt);
+    // Removal counts from this post.
+    if (dismissOnExpire) builder.setTimeoutAfter(endsAt - now);
+    if (!postMeter(app, posted, builder)) return false;
+
+    long redrawAt = Countdown.nextRedraw(now, startsAt, endsAt, format);
+    if (redrawAt > 0) {
+      Intent intent = slideReceiverIntent(app, posted.getTag(), posted.getId(), TIMER_KIND)
+          .putExtra(EXTRA_TITLE, title)
+          .putExtra(EXTRA_BODY, body)
+          .putExtra(EXTRA_STARTS_AT, startsAt)
+          .putExtra(EXTRA_ENDS_AT, endsAt)
+          .putExtra(EXTRA_FORMAT, format)
+          .putExtra(EXTRA_DISMISS_ON_EXPIRE, dismissOnExpire)
+          .putExtra(EXTRA_REDRAW_AT, redrawAt);
+      scheduleRedraw(app, redrawAt, intent);
+    }
+    return true;
+  }
+
+  /** Straight to {@code redrawAt} when the app may set exact alarms, else in steps towards it. */
+  private static void scheduleRedraw(Context app, long redrawAt, Intent intent) {
+    AlarmManager alarms = (AlarmManager) app.getSystemService(Context.ALARM_SERVICE);
+    boolean isExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms();
+    long at = isExact ? redrawAt : Countdown.nextAlarm(System.currentTimeMillis(), redrawAt);
+    schedule(app, at, broadcast(app, intent));
   }
 
   /**
@@ -267,28 +360,27 @@ public final class RichPush {
   public static boolean progress(
       Context context, String tag, int id, String title, String body, double value, double max,
       boolean indeterminate) {
-    return meter(context, tag, id, title, body, 0, false, value, max, indeterminate);
-  }
-
-  /** Timer when {@code endsAt} is set, else progress. */
-  private static boolean meter(
-      Context context, String tag, int id, String title, String body, long endsAt,
-      boolean dismissOnExpire, double value, double max, boolean indeterminate) {
     Context app = context.getApplicationContext();
-    StatusBarNotification posted = find(app, tag, id);
+    StatusBarNotification posted = awaitPosted(app, tag, id);
     if (posted == null) return false;
     Notification notification = posted.getNotification();
     Bitmap icon = largeIcon(app, notification);
     Bitmap banner = bigPicture(app, notification.extras);
-    long now = System.currentTimeMillis();
+    return postMeter(app, posted, meterBuilder(app, posted, posted.getPostTime(),
+        progressView(app, false, title, body, icon, null, value, max, indeterminate),
+        progressView(app, true, title, body, icon, banner, value, max, indeterminate)));
+  }
 
-    Notification.Builder builder = Notification.Builder.recoverBuilder(app, notification)
+  /** The posted timer or progress push with OptiKPI's views, collapsed and expanded. */
+  private static Notification.Builder meterBuilder(
+      Context app, StatusBarNotification posted, long when, RemoteViews collapsed, RemoteViews expanded) {
+    Notification.Builder builder = Notification.Builder.recoverBuilder(app, posted.getNotification())
         .setStyle(new Notification.DecoratedCustomViewStyle())
-        .setCustomContentView(meterView(app, false, title, body, icon, null, endsAt, value, max, indeterminate))
-        .setCustomBigContentView(meterView(app, true, title, body, icon, banner, endsAt, value, max, indeterminate))
+        .setCustomContentView(collapsed)
+        .setCustomBigContentView(expanded)
         // The countdown and the bar are in the views now, not the header or the system bar.
         .setUsesChronometer(false)
-        .setWhen(posted.getPostTime())
+        .setWhen(when)
         .setProgress(0, 0, false)
         .setLargeIcon((Icon) null)
         .setOnlyAlertOnce(true);
@@ -296,13 +388,12 @@ public final class RichPush {
     builder.getExtras().remove(Notification.EXTRA_SUMMARY_TEXT);
     builder.getExtras().remove(Notification.EXTRA_PICTURE);
     builder.getExtras().remove(EXTRA_PICTURE_ICON);
-    // Removal counts from this post.
-    if (endsAt > 0 && dismissOnExpire) {
-      if (endsAt <= now) return false;
-      builder.setTimeoutAfter(endsAt - now);
-    }
+    return builder;
+  }
+
+  private static boolean postMeter(Context app, StatusBarNotification posted, Notification.Builder builder) {
     try {
-      notificationManager(app).notify(tag, id, builder.build());
+      notificationManager(app).notify(posted.getTag(), posted.getId(), builder.build());
       return true;
     } catch (RuntimeException error) {
       Log.w(TAG, "timer/progress view not shown: " + error);
@@ -310,10 +401,9 @@ public final class RichPush {
     }
   }
 
-  /** {@link #meter}'s view, expanded or collapsed (title, countdown or bar, icon). */
+  /** The text, icon and banner of a timer or progress view, expanded or collapsed. */
   private static RemoteViews meterView(
-      Context context, boolean isExpanded, String title, String body, Bitmap icon, Bitmap banner, long endsAt,
-      double value, double max, boolean indeterminate) {
+      Context context, boolean isExpanded, String title, String body, Bitmap icon, Bitmap banner) {
     RemoteViews view = new RemoteViews(context.getPackageName(),
         isExpanded ? R.layout.optikpi_push_rich_meter : R.layout.optikpi_push_rich_meter_collapsed);
     boolean hasTitle = title != null && !title.isEmpty();
@@ -335,20 +425,35 @@ public final class RichPush {
       view.setImageViewBitmap(R.id.optikpi_push_rich_image, banner);
       view.setViewVisibility(R.id.optikpi_push_rich_image, View.VISIBLE);
     }
-    if (endsAt > 0) {
-      // ponytail: Chronometer shows m:ss / h:mm:ss whatever timer_format says; ss and
-      // dd:HH:mm:ss need a TextView re-posted every second, add if OptiKPI customers use them.
-      view.setViewVisibility(R.id.optikpi_push_rich_timer, View.VISIBLE);
-      view.setChronometer(R.id.optikpi_push_rich_countdown,
-          SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()), null, true);
-      view.setChronometerCountDown(R.id.optikpi_push_rich_countdown, true);
-    } else {
-      double share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
-      view.setViewVisibility(R.id.optikpi_push_rich_progress, View.VISIBLE);
-      view.setTextViewText(R.id.optikpi_push_rich_percent, indeterminate ? "" : Math.round(share * 100) + "%");
-      view.setProgressBar(R.id.optikpi_push_rich_bar, PROGRESS_SCALE,
-          (int) Math.round(share * PROGRESS_SCALE), indeterminate);
+    return view;
+  }
+
+  private static RemoteViews timerView(
+      Context context, boolean isExpanded, String title, String body, Bitmap icon, Bitmap banner,
+      long now, long startsAt, long endsAt, String format) {
+    RemoteViews view = meterView(context, isExpanded, title, body, icon, banner);
+    view.setViewVisibility(R.id.optikpi_push_rich_timer, View.VISIBLE);
+    if (startsAt > now) {
+      // A Chronometer that isn't running is a plain text view.
+      view.setTextViewText(R.id.optikpi_push_rich_countdown, Countdown.text(endsAt - startsAt, format));
+      return view;
     }
+    long left = endsAt - now;
+    view.setChronometerCountDown(R.id.optikpi_push_rich_countdown, true);
+    view.setChronometer(R.id.optikpi_push_rich_countdown,
+        SystemClock.elapsedRealtime() + left, Countdown.chronometerFormat(left, format), true);
+    return view;
+  }
+
+  private static RemoteViews progressView(
+      Context context, boolean isExpanded, String title, String body, Bitmap icon, Bitmap banner,
+      double value, double max, boolean indeterminate) {
+    RemoteViews view = meterView(context, isExpanded, title, body, icon, banner);
+    double share = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+    view.setViewVisibility(R.id.optikpi_push_rich_progress, View.VISIBLE);
+    view.setTextViewText(R.id.optikpi_push_rich_percent, indeterminate ? "" : Math.round(share * 100) + "%");
+    view.setProgressBar(R.id.optikpi_push_rich_bar, PROGRESS_SCALE,
+        (int) Math.round(share * PROGRESS_SCALE), indeterminate);
     return view;
   }
 
@@ -479,31 +584,41 @@ public final class RichPush {
   /** An arrow (kind previous/next) or the next automatic flip (kind auto). */
   static PendingIntent slideIntent(
       Context context, String tag, int id, int slide, String kind, int autoFlipsLeft) {
-    Intent intent = new Intent(context, SlideReceiver.class)
+    return broadcast(context, slideReceiverIntent(context, tag, id, kind)
+        .putExtra(SlideReceiver.EXTRA_SLIDE, slide)
+        .putExtra(SlideReceiver.EXTRA_AUTO_FLIPS_LEFT, autoFlipsLeft));
+  }
+
+  private static Intent slideReceiverIntent(Context context, String tag, int id, String kind) {
+    return new Intent(context, SlideReceiver.class)
         // One per push and kind: a newer one replaces it, and auto can be cancelled.
         .setData(Uri.parse("optikpi-push-rich://" + Uri.encode(String.valueOf(tag)) + "/" + id + "/" + kind))
         .putExtra(SlideReceiver.EXTRA_TAG, tag)
-        .putExtra(SlideReceiver.EXTRA_ID, id)
-        .putExtra(SlideReceiver.EXTRA_SLIDE, slide)
-        .putExtra(SlideReceiver.EXTRA_AUTO_FLIPS_LEFT, autoFlipsLeft);
+        .putExtra(SlideReceiver.EXTRA_ID, id);
+  }
+
+  private static PendingIntent broadcast(Context context, Intent intent) {
     return PendingIntent.getBroadcast(
         context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   private static void scheduleFlip(Context context, String tag, int id, int slide, int autoFlipsLeft) {
+    schedule(context, System.currentTimeMillis() + FLIP_MS,
+        slideIntent(context, tag, id, slide, "auto", autoFlipsLeft));
+  }
+
+  private static void schedule(Context context, long at, PendingIntent redraw) {
     AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-    PendingIntent flip = slideIntent(context, tag, id, slide, "auto", autoFlipsLeft);
-    long at = System.currentTimeMillis() + FLIP_MS;
-    // RTC, not RTC_WAKEUP: rotating slides is no reason to wake a sleeping phone. Exact only when
-    // the app may: otherwise Android delivers it a little later.
+    // RTC, not RTC_WAKEUP: redrawing a notification is no reason to wake a sleeping phone. Exact
+    // only when the app may: otherwise Android delivers it a little later.
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms()) {
-        alarms.set(AlarmManager.RTC, at, flip);
+        alarms.set(AlarmManager.RTC, at, redraw);
       } else {
-        alarms.setExact(AlarmManager.RTC, at, flip);
+        alarms.setExact(AlarmManager.RTC, at, redraw);
       }
     } catch (SecurityException error) {
-      alarms.set(AlarmManager.RTC, at, flip);
+      alarms.set(AlarmManager.RTC, at, redraw);
     }
   }
 
@@ -511,6 +626,20 @@ public final class RichPush {
   static void cancelAutoFlip(Context context, String tag, int id) {
     AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
     alarms.cancel(slideIntent(context, tag, id, 0, "auto", 0));
+  }
+
+  /**
+   * {@link #find}, for a push posted just now: Android lists it a few (seen: 40) ms after notify(),
+   * and giving up at once left the push without its countdown or bar. Not for the main thread.
+   */
+  private static StatusBarNotification awaitPosted(Context context, String tag, int id) {
+    long deadline = SystemClock.elapsedRealtime() + POSTED_WAIT_MS;
+    StatusBarNotification posted = find(context, tag, id);
+    while (posted == null && SystemClock.elapsedRealtime() < deadline) {
+      SystemClock.sleep(20);
+      posted = find(context, tag, id);
+    }
+    return posted;
   }
 
   private static StatusBarNotification find(Context context, String tag, int id) {
@@ -666,6 +795,12 @@ public final class RichPush {
         file.delete();
       }
     }
+  }
+
+  /** {@link #deleteOldFiles} counts the file's day from {@code time}: a timer can last longer. */
+  private static void keepUntil(File file, long time) {
+    //noinspection ResultOfMethodCallIgnored
+    file.setLastModified(time);
   }
 
   private static void deleteOldFiles(Context context) {

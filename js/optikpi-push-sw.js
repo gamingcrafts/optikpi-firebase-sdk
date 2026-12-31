@@ -264,6 +264,7 @@
 
   const MAX_CAROUSEL_IMAGES = 5;
   const PROGRESS_DIRECTIONS = ["increment", "decrement", "static", "indeterminate"];
+  const TIMER_FORMATS = ["ss", "mm:ss", "HH:mm:ss", "dd:HH:mm:ss"];
   const BANNER_TEXT_POSITIONS = ["top", "center", "bottom"];
 
   function readNumber(value) {
@@ -287,7 +288,7 @@
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|z|([+-])(\d{2}):?(\d{2}))$/;
 
   /**
-   * The timer's end in epoch ms: epoch ms or seconds (digits only, fewer than 12 means seconds,
+   * A timer's end (or start) in epoch ms: epoch ms or seconds (digits only, fewer than 12 means seconds,
    * at most 13, so a stray long number can't overflow a date), or an ISO 8601 time with `Z` or an
    * offset. Else null.
    */
@@ -338,6 +339,8 @@
     const style = {
       type: "plain",
       endsAt: null,
+      startsAt: null,
+      timerFormat: null,
       dismissOnExpire: null,
       progressValue: null,
       progressMax: null,
@@ -351,7 +354,16 @@
     if (notificationType === "timer") {
       const endsAt = readTimerEnd(data?.timer_end_at);
       if (endsAt == null) return style;
-      return { ...style, type: "timer", endsAt, dismissOnExpire: readFlag(data?.dismiss_on_expire, true) };
+      const startsAt = readTimerEnd(data?.timer_start_at);
+      const format = readLower(data?.timer_format);
+      return {
+        ...style,
+        type: "timer",
+        endsAt,
+        startsAt: startsAt == null || startsAt >= endsAt ? null : startsAt,
+        timerFormat: TIMER_FORMATS.find((known) => known.toLowerCase() === format) ?? "mm:ss",
+        dismissOnExpire: readFlag(data?.dismiss_on_expire, true),
+      };
     }
     if (notificationType === "progress_bar") {
       const max = Math.max(1, readNumber(data?.progress_max) ?? 100);

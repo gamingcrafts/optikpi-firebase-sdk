@@ -138,6 +138,8 @@ public class ContractFixturesTest {
       PushPayload.Style got = PushPayload.style(stringMap(testCase.getJSONObject("data")));
       assertEquals(name, want.getString("type"), got.type);
       assertEquals(name, want.isNull("endsAt") ? 0 : want.getLong("endsAt"), got.endsAt);
+      assertEquals(name, want.isNull("startsAt") ? 0 : want.getLong("startsAt"), got.startsAt);
+      assertEquals(name, want.isNull("timerFormat") ? null : want.getString("timerFormat"), got.timerFormat);
       assertEquals(name, want.isNull("progressValue") ? 0 : want.getDouble("progressValue"), got.progressValue, 0);
       assertEquals(name, want.isNull("progressMax") ? 0 : want.getDouble("progressMax"), got.progressMax, 0);
       JSONArray images = want.getJSONArray("images");

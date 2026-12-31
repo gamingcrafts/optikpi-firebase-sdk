@@ -240,11 +240,11 @@ final class PushNotifier {
   }
 
   /// Posts a timer or progress push again with OptiKPI's countdown or bar (native, Android).
-  /// Until then, or when it can't, the push keeps the system countdown or bar.
+  /// Until then, or when it can't, the push keeps the system countdown or bar. One the player
+  /// already dismissed stays gone (the native part checks).
   Future<void> _drawMeter(int id, String? title, String? body, PushStyle style) async {
     final isTimer = style.type == PushStyleType.timer;
     if (!isTimer && style.type != PushStyleType.progress) return;
-    if (!await _isActive(id)) return;
     try {
       await _rich.invokeMethod<bool>(isTimer ? 'timer' : 'progress', {
         'tag': tag,
@@ -252,7 +252,9 @@ final class PushNotifier {
         'title': title,
         'body': body,
         if (isTimer) ...{
+          'startsAt': style.startsAt,
           'endsAt': style.endsAt,
+          'format': style.timerFormat,
           'dismissOnExpire': style.dismissOnExpire,
         } else ...{
           'value': style.progressValue,
@@ -325,6 +327,8 @@ final class PushNotifier {
   }) {
     final style = content.style;
     final isTimer = style.type == PushStyleType.timer;
+    // Not before the timer's start: nothing counts down yet.
+    final isCounting = isTimer && (style.startsAt ?? 0) <= now.millisecondsSinceEpoch;
     final isProgress = style.type == PushStyleType.progress;
     final isIndeterminate = isProgress && style.progressDirection == 'indeterminate';
     final buttons = PushPayload.buttons(content.data);
@@ -354,9 +358,9 @@ final class PushNotifier {
         styleInformation: styleInformation,
         largeIcon: content.icon == null ? null : ByteArrayAndroidBitmap(content.icon!),
         showWhen: true,
-        when: isTimer ? style.endsAt : null,
-        usesChronometer: isTimer,
-        chronometerCountDown: isTimer,
+        when: isCounting ? style.endsAt : null,
+        usesChronometer: isCounting,
+        chronometerCountDown: isCounting,
         // Counted from this post, so an update after the images load is set again from now.
         timeoutAfter: isTimer && style.dismissOnExpire!
             ? style.endsAt! - now.millisecondsSinceEpoch

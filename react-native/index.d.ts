@@ -70,6 +70,9 @@ export type PushStyleType = "plain" | "timer" | "progress" | "carousel" | "banne
 export interface PushStyle {
   type: PushStyleType;
   endsAt: number | null;
+  /** Timer: when the countdown starts; null when it runs from arrival. */
+  startsAt: number | null;
+  timerFormat: "ss" | "mm:ss" | "HH:mm:ss" | "dd:HH:mm:ss" | null;
   /** Timer: remove the notification at the end (`dismiss_on_expire`). */
   dismissOnExpire: boolean | null;
   progressValue: number | null;

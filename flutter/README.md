@@ -25,7 +25,7 @@ dependencies:
 
 `pubspec.lock` keeps the release you built with. To take the newest:
 `flutter pub upgrade optikpi_push`, then build. To pin one release, use its tag
-(`ref: flutter-v0.4.0`, see [`CHANGELOG.md`](CHANGELOG.md)).
+(`ref: flutter-v0.4.1`, see [`CHANGELOG.md`](CHANGELOG.md)).
 
 **Android** (minSdk 24, `compileSdk = 37` or later, which `flutter_local_notifications` 23 requires;
 the build fails at `checkDebugAarMetadata` below it): it also needs core library desugaring in

@@ -119,9 +119,16 @@ abstract final class PushPayload {
       case 'timer':
         final endsAt = timerEnd(read(data, 'timer_end_at'));
         if (endsAt == null) return PushStyle.plain;
+        final startsAt = timerEnd(read(data, 'timer_start_at'));
+        final format = read(data, 'timer_format')?.toLowerCase();
         return PushStyle._(
           PushStyleType.timer,
           endsAt: endsAt,
+          startsAt: startsAt == null || startsAt >= endsAt ? null : startsAt,
+          timerFormat: _timerFormats.firstWhere(
+            (known) => known.toLowerCase() == format,
+            orElse: () => 'mm:ss',
+          ),
           dismissOnExpire: _flag(read(data, 'dismiss_on_expire'), fallback: true),
         );
       case 'progress_bar':
@@ -160,11 +167,13 @@ abstract final class PushPayload {
     return const {'true', '1', 'yes'}.contains(value.toLowerCase());
   }
 
+  static const List<String> _timerFormats = ['ss', 'mm:ss', 'HH:mm:ss', 'dd:HH:mm:ss'];
+
   static final RegExp _isoTime = RegExp(
     r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|z|([+-])(\d{2}):?(\d{2}))$',
   );
 
-  /// The timer's end in epoch milliseconds: epoch milliseconds or seconds (digits only, at most
+  /// A timer's end (or start) in epoch milliseconds: epoch milliseconds or seconds (digits only, at most
   /// 13; fewer than 12 means seconds), or an ISO 8601 time with `Z` or an offset. Else null.
   static int? timerEnd(String? end) {
     if (end == null) return null;
@@ -401,6 +410,8 @@ final class PushStyle {
   const PushStyle._(
     this.type, {
     this.endsAt,
+    this.startsAt,
+    this.timerFormat,
     this.dismissOnExpire,
     this.progressValue,
     this.progressMax,
@@ -416,6 +427,13 @@ final class PushStyle {
 
   /// [PushStyleType.timer]: the end, in epoch milliseconds.
   final int? endsAt;
+
+  /// [PushStyleType.timer]: when the countdown starts, in epoch milliseconds; null when it runs
+  /// from arrival.
+  final int? startsAt;
+
+  /// [PushStyleType.timer]: `ss`, `mm:ss`, `HH:mm:ss` or `dd:HH:mm:ss`.
+  final String? timerFormat;
 
   /// [PushStyleType.timer]: remove the notification at the end (`dismiss_on_expire`).
   final bool? dismissOnExpire;
