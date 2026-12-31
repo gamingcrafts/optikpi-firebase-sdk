@@ -287,10 +287,13 @@ public final class RichPush {
     if (Countdown.nextRedraw(System.currentTimeMillis(), startsAt, endsAt, format) > 0) {
       // The redraw can't take them back out of the view. Kept a day past the end.
       deleteOldFiles(app);
-      if (icon != null && savePng(iconFile(app, tag, id), icon)) keepUntil(iconFile(app, tag, id), endsAt);
-      if (banner != null && save(slideFile(app, tag, id, 0), banner)) {
-        keepUntil(slideFile(app, tag, id, 0), endsAt);
-      }
+      // One it doesn't have is deleted: a push it replaced (same tag and id) may have left its own.
+      File iconFile = iconFile(app, tag, id);
+      if (icon == null || !savePng(iconFile, icon)) iconFile.delete();
+      else keepUntil(iconFile, endsAt);
+      File bannerFile = slideFile(app, tag, id, 0);
+      if (banner == null || !save(bannerFile, banner)) bannerFile.delete();
+      else keepUntil(bannerFile, endsAt);
     }
     return drawTimer(app, posted, posted.getPostTime(), title, body, icon, banner, startsAt, endsAt,
         format, dismissOnExpire);
